@@ -1,14 +1,12 @@
-# Welcome to SAOS10 Node Launchpad
-
-Start with Initial Login, then review the Golden Config examples that apply to
-your environment. Use the builders to create configuration text, and review it
-before applying it to a node.
-
-The CLI Cheatsheet is searchable and supports browser-local notes. The SAOS
-Fundamentals guide explains the objects used by the configuration tools.
-
-This app does not connect to or configure a device. Examples are starting
-points; confirm platform support, values, and service impact before use.
-
-For corrections, use the public repository's issue tracker after removing
-customer data, credentials, private addresses, and other sensitive information.
+Start at the far-left tab and work your way right.
+# Tab Quick Summary: 
+"Initial Cfgs" - To clear out the default ZTP configs and load up basic IP connectivity
+"Sample Golden Cfgs" - To cfg the license server (or activate the trial license) and has great common configs that most customer load up on every node (with minor tweaks)
+"SAOS10 Cheatsheet" tab - great set of troubleshooting and usability commands... Starts with easy/common cmds then gets more complex.
+"NID L2 EVCs" - Simple VLAN config creator. Fill in the yellow fields and copy/paste in the output. Only useful for basic, single-node VLAN/QinQ configs (no IP/MPLS)
+"L3 IP-Ints" - Simple Layer 3 IP Interface config creator for SAOS10, SAOS8 and SAOS6.
+"SATBenchmarkCreator" - Fill in the yellow fields (and others, to suit) and copy/paste the Generator and/or Reflector cfgs into endpoint nodes. If uncertain on what to enter, look for hints in Columns D and E.
+To unlock tabs, right-click Tab->Unprotect (no pw). Locked to prevent accidental formula edits.
+Spreadsheet is not perfect for all scenarios.
+If you find mistakes or bugs, please report the issue in the public GitHub repository.
+https://ciena.github.io/saos-labs/

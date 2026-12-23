@@ -10,6 +10,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   schedule:
     - cron: "17 4 * * 1" # weekly prune of stale previews
 
@@ -24,20 +27,61 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'schedule' && vars.PAGES_DEPLOY_ENABLED == 'true'
+    if: >-
+      github.event_name != 'schedule' &&
+      vars.PAGES_DEPLOY_ENABLED == 'true' &&
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
-    env:
-      VITE_TRANSLATOR_URL: ${{ vars.TRANSLATOR_URL }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Require the complete release for this commit
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          tag="v$version"
+          if ! gh release view "$tag" --json isDraft,assets > "$RUNNER_TEMP/release.json"; then
+            echo "::warning::Could not confirm $tag; keeping the existing site. See the GitHub CLI error above."; exit 0
+          fi
+          if [ "$(jq -r .isDraft "$RUNNER_TEMP/release.json")" != false ]; then
+            echo "::notice::$tag is still a draft; keeping the existing site"; exit 0
+          fi
+          git fetch origin "refs/tags/$tag:refs/tags/$tag"
+          if [ "$(git rev-parse "$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "::notice::$tag does not match main; keeping the existing site"; exit 0
+          fi
+          jq -r '.assets[].name' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/assets"
+          for name in \
+            "Ciena-SAOS-Node-Launchpad-$version-mac-arm64.dmg" \
+            "Ciena-SAOS-Node-Launchpad-$version-win-x64-portable.exe" \
+            "Ciena-SAOS-Node-Launchpad-$version-linux-x64.tar.gz" \
+            "Ciena-SAOS-Node-Launchpad-$version-mac-arm64.dmg.sha256" \
+            "Ciena-SAOS-Node-Launchpad-$version-win-x64-portable.exe.sha256" \
+            "Ciena-SAOS-Node-Launchpad-$version-linux-x64.tar.gz.sha256" \
+            "Ciena-SAOS-Node-Launchpad-Install-Instructions.txt"; do
+            if ! grep -Fxq -- "$name" "$RUNNER_TEMP/assets"; then
+              echo "::notice::$tag is missing $name; keeping the existing site"; exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.release.outputs.ready == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.release.outputs.ready == 'true'
       - name: Stage the site
+        if: steps.release.outputs.ready == 'true'
+        env:
+          VITE_DESKTOP_DOWNLOADS_READY: 'true'
         run: npm run package
       - name: Deploy main to gh-pages (keeps pr-preview/)
+        if: steps.release.outputs.ready == 'true'
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           folder: site
@@ -49,7 +93,7 @@ jobs:
           commit-message: "Deploy ${{ github.sha }} from main"
 
   prune-previews:
-    if: github.event_name != 'push' && vars.PAGES_DEPLOY_ENABLED == 'true'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.PAGES_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     # pull-requests: read lets `gh pr view` see the PR; without it every lookup fails.
     permissions:

@@ -1,4 +1,4 @@
-/* Packet-walk diagram for the L2 EVC service flow.
+/* Packet-walk diagram: an SVG port of the workbook's dynamic diagram (NID L2 EVCs, G1:AA16).
  * Blue lane = Left -> Right (row 12), red lane = Right -> Left (row 15). Each chip shows the
  * VLAN tag stack at that point; [data-obj] groups highlight with config lines and fields. */
 import { esc } from '../lib/util.js';

@@ -1,5 +1,9 @@
 /* SAOS10 NID L2 EVC config generator.
  *
+ * A port of the "NID L2 EVCs" tab of the SAOS10 CLI Tools workbook. Cell references in
+ * the comments (D4, C20, ...) point at that tab so each rule can be traced back to the
+ * original formula (reference/xlsx-export/NID-L2-EVCs.formulas.csv).
+ *
  * generate(input) -> { vars, config, show, nuke, cfm, fixedCos, diagram, warnings }
  *
  * The generator corrects spreadsheet formula issues and emits usable SAOS10 commands. */
@@ -23,7 +27,7 @@ export const LOWEST_FAULT = ['remote-rdi', 'remote-mac-error', 'remote-invalid-c
 export const MTUS = ['9800', '9700', '9216', '9136', '1522'];
 
 const DEFAULT_SIDE = {
-  role: 'UNI', port: '1', vlan: '101', lagName: 'LAG1',
+  role: 'UNI', port: '1', vlan: '1337', lagName: 'LAG1',
   untagged: false, allTags: false, l2cp: false,
   meter: '', fixedCos: '(disabled)', frameToCos: '', cosToFrame: '', pfg: '(disabled)',
   mapPolicy: '(none)', mtu: '9800',
@@ -32,13 +36,13 @@ const DEFAULT_SIDE = {
 
 export function defaults() {
   return {
-    serviceName: 'test1',
+    serviceName: 'evpl-Tony1-v1337',
     device: DEVICE_OTHER,
     fdSvlan: '83',
     serviceType: 'ELAN',
     l2cpProfile: 'FWD_ALL',
     left: { ...DEFAULT_SIDE },
-    right: { ...DEFAULT_SIDE, port: '2', lagName: 'LAGxxx' },
+    right: { ...DEFAULT_SIDE, role: 'ENNI', port: '2', vlan: '2222', lagName: 'LAGxxx' },
     cfm: {
       ...CFM_EXTRA_DEFAULTS,
       enabled: true, endpoint: 'Left', localMep: '2', remoteMep: '1', dmm: true, slm: true,
@@ -148,7 +152,7 @@ function extrasLine(inp, s, v, sideName) {
   const frameToCos = disabled(s.frameToCos) ? fixedName : ` frame-to-cos-map ${s.frameToCos}`;
   const mp = s.mapPolicy;
   const policy = eq(mp, '(none)') || blank(mp) ? '' : ` map-policy ${mp}`;
-  const mapPolicy = (is392 || s.role === 'ENNI' || (disabled(s.fixedCos) && disabled(s.frameToCos))) ? '' : policy + frameToCos;
+  const mapPolicy = (is392 || (disabled(s.fixedCos) && disabled(s.frameToCos))) ? '' : policy + frameToCos;
   const c2f = blank(s.cosToFrame) ? '' : ` cos-to-frame-map ${s.cosToFrame}`;
   const pfg = disabled(s.pfg) ? '' : ` pfg-group ${s.pfg}`;
   const extras = meter + mapPolicy + c2f + pfg;
@@ -181,7 +185,7 @@ function diagram(inp, L, R) {
   else if (L.inOp === 'pop-type' && l.role === 'ENNI') N12 = `c${D9}`;
   else if (L.inOp === 'stamp-vid-value') N12 = l.role === 'UNI' ? `c${L.inVid}` : (r.role === 'ENNI' ? `s${L.inVid}:cXXX` : `s${L.inVid}:c${D9}`);
   else N12 = `c${D6}`;
-  // The right egress side follows the same transform rule as the left.
+  // T12 is hard-coded in the workbook; mirror the L15 rule for the Right egress side.
   let T12;
   if (r.allTags) T12 = 'cXXX';
   else if (r.untagged) T12 = 'Untagged';
@@ -227,7 +231,15 @@ function diagram(inp, L, R) {
   };
 }
 
-/* Models SOAM tag-stack transformations for the packet walk and configuration guidance. */
+/* SOAM tag trail, per the CAL lab characterization (SAOS 10.12.00-0228, 3984 + 3926v2):
+ * - Up MEP: frames enter the FD like ingress data, so the MEP flow point's ingress transform applies,
+ *   then the far flow point's egress transform.
+ * - Down MEP: only an egress push-vid is applied, and only to untagged/single-tagged MEP frames;
+ *   egress stamp and pop are not applied. On 392x an untagged Down MEP sends VLAN 4095.
+ * - Without a MEP l2-transform (untagged CFM) there is no tag to stamp or pop, so only a push adds one.
+ * - The peer's flow point (a mirror of this one) drops frames whose outer VLAN misses its classifier.
+ * - On a 3984, an Up MEP with a far-end egress stamp passes CCM but loses DMR/SLR replies.
+ * Rx is the mirror of Tx. Stacks are outer-first arrays of { k: 's'|'c', v }. */
 const stackStr = st => st.length ? st.map(t => `${t.k}${t.v}`).join(':') : 'untagged';
 function applyOp(st, op, vid) {
   if (op === 'push-vid') return st.length ? [{ k: 's', v: vid }, ...st] : [{ k: 'c', v: vid }];
@@ -269,7 +281,7 @@ export function soamTrail(inp, L, R) {
     steps.push({ at: 'wire', stack: stackStr(wire), label });
   }
   if (wire.length > 2) notes.push('three-tags');
-  if (c.direction === 'Up' && far.egOp === 'stamp-vid-value' && mep.length) notes.push('up-stamp-review');
+  if (c.direction === 'Up' && far.egOp === 'stamp-vid-value' && mep.length) notes.push('up-stamp-no-reply');
   // The flow point on the wire is the far one for an Up MEP and the MEP's own for a Down MEP.
   const wireKey = (c.direction === 'Up') === (c.endpoint === 'Left') ? 'right' : 'left';
   const ranges = (wireKey === 'right' ? R : L).ranges;
@@ -283,19 +295,19 @@ function soamWarnings(inp, L, R, warn, info) {
   const t = soamTrail(inp, L, R);
   if (!t) return;
   if (t.notes.includes('vlan4095'))
-    warn('cfm.tagged', 'This 392x packet-walk model shows VLAN 4095 for an untagged Down MEP. Check the peer classifier and validate the behavior on the target platform.');
+    warn('cfm.tagged', '392x: an untagged Down MEP on a VLAN flow point transmits its CFM frames with VLAN 4095, and the peer MEP never comes up (CAL lab, 10.12.00-0228). Enable Tagged CFM.');
   if (t.notes.includes('three-tags'))
-    warn('cfm.tagCount', `SOAM frames leave with three VLAN tags (${t.wire}). Review the peer's tag handling and use a supported CFM tag stack.`);
+    warn('cfm.tagCount', `SOAM frames leave with three VLAN tags (${t.wire}). In the CAL lab the 3984 dropped them and the 392x sent them, but the peer MEP never came up. Use a single CFM tag.`);
   if (t.notes.includes('down-no-stamp-pop'))
-    warn('cfm.direction', `The packet walk does not apply the flow point's egress stamp or pop to this Down MEP, so frames leave as ${t.wire}. Check the peer classifier.`);
+    warn('cfm.direction', `A Down MEP's frames do not get the flow point's egress stamp or pop (CAL lab, 3984), so they leave as ${t.wire}. Make sure the peer's classifier accepts that tag.`);
   if (t.notes.includes('double-no-push'))
-    warn('cfm.tagCount', `The packet walk does not apply the flow point's egress push to this double-tagged Down MEP, so frames leave as ${t.wire}.`);
+    warn('cfm.tagCount', `A double-tagged Down MEP's frames do not get the flow point's egress push (CAL lab, 3984), so they leave as ${t.wire}.`);
   if (t.notes.includes('classifier-miss'))
-    warn('cfm.tagged', `SOAM frames leave as ${t.wire}, which does not match the peer flow point's VLAN classifier. ${inp.cfm.tagged ? 'Change the CFM tag' : 'Enable Tagged CFM'} or update the peer classifier, then verify receive counters.`);
-  if (t.notes.includes('up-stamp-review') && inp.device !== DEVICE_392X)
-    warn('cfm.direction', 'Verify both request and reply paths for DMR/SLR on the target platform before relying on measurements.');
+    warn('cfm.tagged', `SOAM frames leave as ${t.wire}, which does not match the peer flow point's VLAN classifier, so the peer drops them and neither MEP learns the other (CAL lab, 3984). The MEPs still show no active defects; check the Rx counters. ${inp.cfm.tagged ? 'Change the CFM tag' : 'Enable Tagged CFM'} so the frames carry the classifier VLAN.`);
+  if (t.notes.includes('up-stamp-no-reply') && inp.device !== DEVICE_392X)
+    warn('cfm.direction', 'On a 3984, a tagged Up MEP behind a far-end egress stamp passed CCM, but DMR/SLR replies never reach the wire. This behavior is only confirmed on a 3984; verify peer DMR/SLR Rx counters before relying on measurements.');
   if (!inp.cfm.tagged && t.wire !== 'untagged' && t.direction === 'Up')
-    info('cfm.tagged', 'For untagged CFM, review PCP handling for each Y.1731 message type on the target platform.');
+    info('cfm.tagged', 'Untagged CFM: the VLAN tag the flow point pushes carries PCP 0 on some Y.1731 frames (DMR/SLR on the 3984; DMM/DMR/SLM/SLR on the 392x) instead of the configured priority (CAL lab).');
 }
 
 function warnings(inp, L, R) {
@@ -308,9 +320,13 @@ function warnings(inp, L, R) {
     const Side = k === 'left' ? 'Left' : 'Right';
     if (inp.emitMtu && (!/^\d+$/.test(String(s.mtu).trim()) || Number(s.mtu) < 1 || Number(s.mtu) > 9800))
       err(`${k}.mtu`, `${Side}: logical-port MTU must be a positive whole number no greater than 9800 bytes.`);
+    if (inp.device !== DEVICE_392X && !disabled(s.fixedCos) && !disabled(s.frameToCos))
+      err(`${k}.fixedCos`, `${Side}: fixed CoS and a custom frame-to-CoS map cannot both be applied; select one.`);
     if (s.role === 'ENNI' && (s.untagged || s.allTags)) err(`${k}.role`, `${Side}: an ENNI can NOT be Untagged/AllTags.`);
     if (s.port === 'LAG' && blank(s.lagName)) err(`${k}.lagName`, `${Side}: Logical Port is LAG, so a LAG name is required.`);
     else if (s.port === 'LAG') info(`${k}.lagName`, `${Side}: using LAG '${s.lagName}' as the logical port.`);
+    if (['remote', 'mgmtbr0'].includes(String(v.lp).trim().toLowerCase()))
+      err(`${k}.port`, `${Side}: '${v.lp}' is a reserved management logical-port name and cannot be used.`);
     if (classified(s)) {
       if (!v.ranges.length) err(`${k}.vlan`, `${Side}: enter VLAN IDs from 1-4094 as a single ID, ascending range, or comma-separated list.`);
     } else if (s.role === 'UNI') info(`${k}.vlan`, `${Side}: VLAN is unused when Untagged/AllTags is set.`);
@@ -319,6 +335,10 @@ function warnings(inp, L, R) {
     if (inp.device !== DEVICE_392X) info(`${k}.role`, s.role === 'UNI' ? `${Side}: UNI performs no L2 transforms on this device type.` : `${Side}: ENNI pushes/pops the transport outer tag (SVLAN).`);
     if (s.l2cp) info(`${k}.l2cp`, `${Side}: L2CP profile '${inp.l2cpProfile}' must already exist on the node (see the FWD_ALL sample).`);
     if (inp.device === DEVICE_392X) {
+      if (!disabled(s.fixedCos) && (!disabled(s.frameToCos) || (!blank(s.mapPolicy) && s.mapPolicy !== '(none)')))
+        err(`${k}.fixedCos`, `${Side}: 392x logical-port fixed CoS cannot be combined with a frame-to-CoS map or map policy.`);
+      if (!blank(s.mapPolicy) && s.mapPolicy !== '(none)' && !['outer-tag', 'dscp'].includes(s.mapPolicy))
+        err(`${k}.mapPolicy`, `${Side}: only outer-tag and dscp map policies are documented for 392x logical ports.`);
       if (!disabled(s.pfg))
         err(`${k}.pfg`, `${Side}: 392x does not support this builder's root/leaf FD PFG profile. Disable PFG; 392x logical-port group policies require separate configuration.`);
       if (v.inOp === 'push-vid' && s.ingressTpid !== 'tpid-8100')
@@ -330,13 +350,21 @@ function warnings(inp, L, R) {
   if (l.role === 'UNI' && r.role === 'UNI' && (l.untagged !== r.untagged || l.allTags !== r.allTags ||
       (classified(l) && classified(r) && vlanLabel(L.ranges) !== vlanLabel(R.ranges))))
     err('right.vlan', 'For UNI to UNI, VLANs, Untagged and AllTags must match on both sides.');
+  if (L.fp === R.fp)
+    err('right.port', `Both endpoints generate the same flow-point name '${L.fp}'. Select distinct logical ports or LAG names.`);
   if (l.pfg === 'leaf' && r.pfg === 'leaf') warn('left.pfg', 'PFG: at least one flow point should be root.');
   else if (disabled(r.pfg) && !disabled(l.pfg)) warn('right.pfg', "PFG: configure the Right flow point's PFG as well.");
   else if (disabled(l.pfg) && !disabled(r.pfg)) warn('left.pfg', "PFG: configure the Left flow point's PFG as well.");
   if (inp.device !== DEVICE_392X && (!disabled(l.pfg) || !disabled(r.pfg)))
     warn('left.pfg', "PFG requires an existing default-pfg-profile with leaf-and-root forwarding semantics. Verify the shared profile before applying; this builder does not create or modify it.");
-  if (inp.device === DEVICE_392X && !/^\d+$/.test(String(inp.fdSvlan).trim())) err('fdSvlan', 'FD SVLAN must be a number (392x).');
+  if (inp.device === DEVICE_392X || [L.inOp, R.inOp].some(op => ['push-vid', 'stamp-vid-value'].includes(op))) {
+    const vlan = String(inp.fdSvlan);
+    if (!/^\d+$/.test(vlan) || Number(vlan) < 1 || Number(vlan) > 4094)
+      err('fdSvlan', 'FD SVLAN must be a whole VLAN ID from 1-4094 when used by the FD or an ingress transform.');
+  }
   if (!/^[A-Za-z0-9_.-]+$/.test(String(inp.serviceName))) err('serviceName', 'Service name: use letters, digits, "_", "-" or "." only.');
+  if (String(inp.serviceName).trim().toLowerCase() === 'remote-fd')
+    err('serviceName', "The forwarding-domain name 'remote-fd' is reserved for management and cannot be used.");
   const c = inp.cfm;
   for (const issue of validateCfmOptions(c)) err(issue.field, issue.msg);
   soamWarnings(inp, L, R, warn, info);
@@ -350,7 +378,7 @@ function warnings(inp, L, R) {
     if (c.tagged && mepSide.untagged && !mepSide.allTags) err('cfm.tagged', "Disable 'Tagged CFM' if Endpoint is Untagged-only.");
     if (c.tagged && !c.tagVlan && multiVlan(mepVars.ranges))
       warn('cfm.tagVlan', `Tagged CFM uses the lowest VLAN (${mepVars.egVid}) unless you set an Outer VLAN in Very advanced Service OAM.`);
-    for (const key of ['localMep', 'remoteMep'])
+    for (const key of ['localMep', ...(c.dmm || c.slm || c.staticRemoteMac ? ['remoteMep'] : [])])
       if (!/^\d+$/.test(String(c[key])) || Number(c[key]) < 1 || Number(c[key]) > 8191) err(`cfm.${key}`, 'MEP ID must be a whole number from 1 to 8191.');
     for (const p of ['dmm', 'slm']) {
       if (!c[p]) continue;
@@ -420,6 +448,8 @@ function warnings(inp, L, R) {
       err('cfm.staticRemoteMac', 'Static remote MEP creation is not allowed with an HW-accelerated local MEP. Disable HW acceleration or clear the static remote MAC.');
   }
   if (c.enabled && ['3.33ms', '10ms'].includes(c.ccmInterval) && !c.hwAccel) warn('cfm.hwAccel', 'CCM intervals below 100ms need HW-accelerated CFM.');
+  if (c.enabled && c.dmm && Number(c.dmmMessagePeriod || MSG_PERIOD[c.dmmInterval]) === 3.33)
+    warn('cfm.dmmInterval', 'A 3.33 ms DMM message period was rejected by a 3984 on SAOS 10.12.00-0228. The inspected 3922 YANG model also defines the DMM period as integer milliseconds; 392x and other platform behavior are unverified. Choose a verified period before applying.');
   return w;
 }
 
@@ -428,14 +458,15 @@ function fixedCosBlock(inp, sideName) {
   const s = inp[sideName];
   const is392 = inp.device === DEVICE_392X;
   const unused = text => ({ title: 'This section not used', used: false, lines: [text] });
-  if (is392 || s.role === 'ENNI') return unused(`# This section not used ${is392 ? "(you selected Device Type '392x' above)." : "(you selected 'ENNI' above)."}`);
-  if (!blank(s.frameToCos)) return unused("# This section not used (you entered a custom 'Frame-to-COS Map' below).");
-  if (sideName === 'right' && eq(r.fixedCos, l.fixedCos) && l.role === 'UNI') return unused("# This section not used (Right FP's 'Fixed COS' value matches Left FP).");
+  if (is392) return unused("# This section not used (you selected Device Type '392x' above).");
+  if (!disabled(s.frameToCos)) return unused("# This section not used (you entered a custom 'Frame-to-COS Map' below).");
+  if (sideName === 'right' && eq(r.fixedCos, l.fixedCos) && disabled(l.frameToCos))
+    return unused("# This section not used (Right FP's 'Fixed COS' value matches Left FP).");
   if (disabled(s.fixedCos)) return unused('# This section not used (Fixed CoS is disabled).');
   const n = cos8(s.fixedCos), p = `frame-to-cos-maps frame-to-cos-map fixed_${n}`;
   const lines = [`${p} non-conforming-cos ${n} non-conforming-color green`];
   for (let i = 0; i < 8; i++) lines.push(`${p} map-entry pcp${i} pcp ${i} dei disabled cos ${n} color green`);
-  for (let i = 0; i < 8; i++) lines.push(`${p} map-entry pcp${i} pcp ${i} dei enabled cos ${n} color yellow`);
+  for (let i = 0; i < 8; i++) lines.push(`${p} map-entry pcp${i}-dei pcp ${i} dei enabled cos ${n} color yellow`);
   const title = sideName === 'left' ? `Fixed CoS Profile -- Req'ed for${eq(l.fixedCos, r.fixedCos) ? ' both Endpoints' : " 'Left' Endpoint"}` : "Fixed CoS Profile -- Req'ed for 'Right' Endpoint";
   return { title, used: true, lines };
 }
@@ -503,6 +534,16 @@ export function generate(raw = {}) {
       : is392 ? `logical-ports logical-port ${v.lp} fixed-cos ${cos8(s.fixedCos)} fixed-color green` : '# left blank, b/c non-392x device selected',
     [`port-${Side.toLowerCase()}`, 'qos'], '392x applies Fixed CoS on the logical port.');
   config.push(fixedCosLine('C12', l, L, 'Left'), fixedCosLine('C13', r, R, 'Right'));
+  if (is392) {
+    for (const [side, s, v] of [['left', l, L], ['right', r, R]]) {
+      if (!blank(s.mapPolicy) && s.mapPolicy !== '(none)') config.push(line(`LP-MAP-POLICY-${side}`,
+        `logical-ports logical-port ${v.lp} frame-to-cos-map-policy ${s.mapPolicy}`,
+        [`port-${side}`, 'qos'], '392x logical-port frame-to-CoS policy.'));
+      if (!disabled(s.frameToCos)) config.push(line(`LP-MAP-${side}`,
+        `logical-ports logical-port ${v.lp} frame-to-cos-map ${s.frameToCos}`,
+        [`port-${side}`, 'qos'], '392x logical-port frame-to-CoS map.'));
+    }
+  }
   if (inp.emitMtu) {
     config.push(line('MTU-L', `logical-ports logical-port ${L.lp} mtu ${l.mtu}`, ['port-left'], 'Logical port MTU.'));
     if (L.lp !== R.lp) config.push(line('MTU-R', `logical-ports logical-port ${R.lp} mtu ${r.mtu}`, ['port-right'], 'Logical port MTU.'));
@@ -550,8 +591,7 @@ export function generate(raw = {}) {
   const nuke = [
     ...(inp.cfm.enabled ? cfm.nuke : []),
     `no fps fp ${R.fp}`, `no fps fp ${L.fp}`, `no fds fd ${fd}`,
-    ...config.filter(entry => !entry.skip && entry.text.startsWith('classifiers classifier '))
-      .map(entry => `no classifiers classifier ${entry.text.split(' ')[2]}`),
+    ...[...new Set([...L.classifiers, ...R.classifiers])].map(name => `no classifiers classifier ${name}`),
   ];
   return {
     input: inp,

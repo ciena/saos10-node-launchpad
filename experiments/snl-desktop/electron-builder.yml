@@ -1,0 +1,40 @@
+appId: com.ciena.snl.interactive
+productName: Ciena SAOS Node Launchpad
+publish: null
+asar: true
+asarUnpack:
+  - "**/*.node"
+files:
+  - "dist/**"
+  - "package.json"
+mac:
+  icon: build/icon.icns
+  identity: null
+  target:
+    - dir
+    - dmg
+dmg:
+  artifactName: "Ciena-SAOS-Node-Launchpad-${version}-mac-${arch}.${ext}"
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+    - x: 270
+      y: 80
+      type: file
+      path: Install Instructions.txt
+linux:
+  icon: build/icon.png
+  category: Network
+  target:
+    - dir
+win:
+  icon: build/icon.ico
+  target:
+    - dir
+    - portable
+portable:
+  artifactName: "Ciena-SAOS-Node-Launchpad-${version}-win-${arch}-portable.${ext}"

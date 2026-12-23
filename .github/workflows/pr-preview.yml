@@ -20,8 +20,6 @@ jobs:
     # Same-repo branches only (Copilot's copilot/* branches qualify); fork PRs get a read-only token.
     if: github.event.pull_request.head.repo.full_name == github.repository && vars.PAGES_DEPLOY_ENABLED == 'true' && vars.PAGES_BASE_URL != ''
     runs-on: ubuntu-latest
-    env:
-      VITE_TRANSLATOR_URL: ${{ vars.TRANSLATOR_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

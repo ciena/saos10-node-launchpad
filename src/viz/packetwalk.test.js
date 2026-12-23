@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generate } from '../generator/l2evc.js';
+import { generate } from '../generator/legacy-fixtures.js';
 import { packetWalkSvg } from './packetwalk.js';
 
 test('SOAM positions follow MEP direction while retaining FP binding and wire direction', () => {

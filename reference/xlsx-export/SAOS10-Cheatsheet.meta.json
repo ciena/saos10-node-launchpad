@@ -1,0 +1,17 @@
+{
+ "title": "SAOS10 Cheatsheet",
+ "dims": "A1:G1736",
+ "merged": [
+  "B1055:F1055"
+ ],
+ "data_validations": [],
+ "conditional_formatting": [],
+ "col_widths": {
+  "A": 58.6640625,
+  "B": 10.83203125,
+  "D": 12.83203125,
+  "E": 13.1640625,
+  "F": 12.6640625
+ },
+ "images": 5
+}

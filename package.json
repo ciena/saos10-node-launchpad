@@ -1,10 +1,9 @@
 {
   "name": "saos10-node-launchpad",
   "private": true,
-  "version": "1.0.5",
-  "license": "Apache-2.0",
+  "version": "2.0.13",
   "type": "module",
-  "description": "SAOS10 Node Launchpad (SNL): SAOS 10 quickstart guide and node configuration tools",
+  "description": "Ciena SAOS Node Launchpad (SNL): SAOS 10 quickstart guide and node configuration tools",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -15,14 +14,18 @@
     "changelog:check": "node bin/changelog.js check",
     "changelog:pr-body": "node bin/changelog.js pr-body",
     "changelog:notes": "node bin/changelog.js notes",
-    "changelog:release-check": "node bin/changelog.js release-check"
+    "changelog:release-check": "node bin/changelog.js release-check",
+    "version": "node bin/sync-versions.js"
   },
   "dependencies": {
-    "dompurify": "^3.2.7",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@node-net/netconf": "0.1.3",
+    "dompurify": "^3.5.1",
     "lucide-react": "^0.468.0",
     "marked": "^14.1.4",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
@@ -32,6 +35,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.0",
-    "vite": "^8.3.5"
-  }
+    "vite": "^8.3.8"
+  },
+  "license": "Apache-2.0"
 }

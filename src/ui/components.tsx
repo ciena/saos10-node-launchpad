@@ -4,6 +4,8 @@ import { DEVICE_392X } from '../generator/l2evc.js';
 import { ArrowLeft, Check, ChevronDown, CircleHelp, Copy, Download, RotateCcw } from 'lucide-react';
 import type { Field, L2Input, Value } from './state';
 import { copyText, downloadFile, fieldValue } from './state';
+import { displayXmlSection, xmlBundle } from '../generator/xml-output.js';
+import { track, trackSlug } from './track';
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: '' };
@@ -30,7 +32,7 @@ export function PageHead({ eyebrow, title, description, actions }: {
 export function Panel({ title, description, children, className = '', id, actions }: {
   title?: string; description?: ReactNode; children: ReactNode; className?: string; id?: string; actions?: ReactNode;
 }) {
-  return <section id={id} className={`panel ${className}`}>
+  return <section id={id} className={`panel ${className}`} data-track-section={id || (title ? trackSlug(title) : undefined)}>
     {(title || description) && <div className={`panel-heading${actions ? ' panel-heading-actions' : ''}`}>
       <div>{title && <h2>{title}</h2>}{description && <p>{description}</p>}</div>{actions}
     </div>}
@@ -46,21 +48,24 @@ export function Segments<T extends string>({ label, options, value, onChange }: 
       onClick={() => onChange(option.id)}>{option.label}</button>)}</div>;
 }
 
-export function InputField({ label, value, onChange, hint, options, check = false, advanced = false, id: givenId }: {
-  label: ReactNode; value: Value; onChange: (value: Value) => void; hint?: ReactNode;
+export function InputField({ label, value, onChange, hint, labelHelp, options, check = false, advanced = false, id: givenId }: {
+  label: ReactNode; value: Value; onChange: (value: Value) => void; hint?: ReactNode; labelHelp?: ReactNode;
   options?: readonly string[]; check?: boolean; advanced?: boolean; id?: string;
 }) {
   const generatedId = useId();
   const id = givenId || generatedId;
   const helperId = `${id}-hint`;
   const props = { id, 'aria-describedby': hint ? helperId : undefined };
+  const field = givenId || (typeof label === 'string' ? label : '');
+  const choose = (value: Value) => { if (field) track('choose', `${field} = ${value === true ? 'on' : value === false ? 'off' : value || 'Automatic'}`); onChange(value); };
   return <div className={`input-field ${advanced ? 'is-advanced' : ''}`} data-field={givenId}>
     {check ? <label className="check-label" htmlFor={id}>
-      <input {...props} type="checkbox" checked={value === true} onChange={e => onChange(e.target.checked)} />
+      <input {...props} type="checkbox" checked={value === true} onChange={e => choose(e.target.checked)} />
       <span>{label}</span>
     </label> : <>
-      <label className="field-label" htmlFor={id}>{label}</label>
-      {options ? <div className="select-wrap"><select {...props} value={String(value)} onChange={e => onChange(e.target.value)}>
+      {labelHelp ? <div className="field-label"><label htmlFor={id}>{label}</label>{' '}{labelHelp}</div>
+        : <label className="field-label" htmlFor={id}>{label}</label>}
+      {options ? <div className="select-wrap"><select {...props} value={String(value)} onChange={e => choose(e.target.value)}>
         {options.map(option => <option key={option} value={option}>{option || 'Automatic'}</option>)}
       </select><ChevronDown size={14} aria-hidden="true" /></div>
         : <input {...props} type="text" value={String(value)} onChange={e => onChange(e.target.value)} spellCheck={false} />}
@@ -83,6 +88,7 @@ export function L2Fields({ input, fields, advanced, onChange, onFocus, prefix = 
       onMouseLeave={() => onFocus?.([])}>
       <InputField id={`${prefix}-${f.path.replaceAll('.', '-')}`} label={f.path === 'device'
         ? <span className="device-field-label">{f.label}<span className="device-confirmation"><ArrowLeft size={13} aria-hidden="true" />Confirm Accurate!</span></span>
+        : f.path === 'fdSvlan' && input.device !== DEVICE_392X ? 'Ingress transform VLAN'
         : (f.side === 'left' || f.side === 'right') && f.path.endsWith('.vlan')
         ? input[f.side].role === 'ENNI' ? 'S-VLAN' : input[f.side].allTags && input.cfm.enabled
           && input.cfm.endpoint.toLowerCase() === f.side ? 'VLAN for Service OAM' : f.label : f.label} value={fieldValue(input, f.path)}
@@ -125,26 +131,29 @@ export function Issues({ errors = [], warnings = [] }: { errors?: string[]; warn
   </div>;
 }
 
-export function CodeBlock({ title, lines, onFocus, highlighted = [], individualCopy = false }: {
+export function CodeBlock({ title, lines, onFocus, highlighted = [], individualCopy = false, copySingle = false }: {
   title: string; lines: readonly (string | { text: string; objects?: string[]; explain?: string })[];
-  onFocus?: (objects: string[]) => void; highlighted?: string[]; individualCopy?: boolean;
+  onFocus?: (objects: string[]) => void; highlighted?: string[]; individualCopy?: boolean; copySingle?: boolean;
 }) {
   const text = lines.map(line => typeof line === 'string' ? line : line.text).join('\n');
   const multipleCommands = individualCopy && lines.filter(line => {
     const value = typeof line === 'string' ? line : line.text;
     return value.trim() && !value.trimStart().startsWith('#');
   }).length > 1;
+  const lineCopies = multipleCommands || (individualCopy && copySingle);
   return <div className="code-block">
-    <div className="code-heading"><span>{title}</span><button className="code-copy" type="button"
-      onClick={() => void copyText(text)} aria-label={`${multipleCommands ? 'Copy all' : 'Copy'} ${title}`}><Copy size={14} /> {multipleCommands ? 'Copy All' : 'Copy'}</button></div>
+    <div className="code-heading"><button className="code-copy" type="button"
+      onClick={() => void copyText(text)} aria-label={`${multipleCommands ? 'Copy all' : 'Copy'} ${title}`}><Copy size={14} /> {multipleCommands ? 'Copy All' : 'Copy'}</button><span>{title}</span></div>
     <pre>{lines.length ? lines.map((line, i) => {
       const data = typeof line === 'string' ? { text: line } : line;
+      const command = data.text.trim() !== '' && !data.text.trimStart().startsWith('#');
       return <span key={i} className={`code-line ${data.text.startsWith('#') ? 'is-comment' : ''} ${data.objects?.some(o => highlighted.includes(o)) ? 'is-highlighted' : ''}`}
         title={data.explain} onMouseEnter={() => onFocus?.(data.objects || [])} onMouseLeave={() => onFocus?.([])}>
-        <span className="line-number" aria-hidden="true">{i + 1}</span><code>{data.text || ' '}</code>
-        {multipleCommands && data.text.trim() && !data.text.trimStart().startsWith('#') && <button type="button"
-          className="code-copy command-line-copy" aria-label={`Copy command ${i + 1} from ${title}`}
-          onClick={() => void copyText(data.text)}><Copy size={14} aria-hidden="true" /> Copy</button>}{'\n'}
+        <span className="line-number" aria-hidden="true">{i + 1}</span>
+        {lineCopies && (command ? <button type="button" className="code-copy command-line-copy" aria-label={`Copy command ${i + 1} from ${title}`}
+          title="Copy command" onClick={() => void copyText(data.text)}><Copy size={14} aria-hidden="true" /></button>
+          : <span className="command-line-copy-spacer" aria-hidden="true" />)}
+        <code>{data.text || ' '}</code>{'\n'}
       </span>;
     }) : <code className="p-4 block">No commands available. Resolve the input errors above.</code>}</pre>
   </div>;
@@ -157,22 +166,39 @@ export function CreatorCodeBlock(props: ComponentProps<typeof CodeBlock>) {
   return <CodeBlock {...props} lines={withInlineComments(props.lines, enabled)} />;
 }
 
-export function OutputTabs({ tabs, filename, text: rawText, disabled = false, inlineComments, actions }: {
+type XmlSection = { title: string; format: string; incomplete: boolean; blocks: string[] };
+type XmlTab = { id: string; sections: XmlSection[]; note?: string };
+
+export function OutputTabs({ tabs, filename, text: rawText, disabled = false, inlineComments, actions, xmlTabs }: {
   tabs: { id: string; label: string; content: ReactNode }[]; filename: string; text: string; disabled?: boolean;
   inlineComments?: { enabled: boolean; onChange: (enabled: boolean) => void };
-  actions?: ReactNode;
+  actions?: ReactNode; xmlTabs?: XmlTab[];
 }) {
   const text = rawText.split('\n').reduce<string[][]>((blocks, line) => {
     if (/^# /.test(line)) blocks.push([line], []); else blocks[blocks.length - 1].push(line);
     return blocks;
   }, [[]]).flatMap(block => /^# /.test(block[0] ?? '') ? block : withInlineComments(block, inlineComments?.enabled)).join('\n');
   const [active, setActive] = useState(tabs[0].id);
+  const [format, setFormat] = useState<'CLI' | 'XML'>('CLI');
   const id = useId();
+  const selectedSections: XmlSection[] = (xmlTabs?.find(tab => tab.id === active)?.sections ?? []).map(displayXmlSection);
+  const outputText = format === 'XML' ? xmlBundle(xmlTabs ?? []) : text;
   return <Panel title="Configs and Commands" className="output-panel" actions={
     <div className="flex flex-wrap gap-2">{actions}
-      <button className="button button-small" disabled={disabled} onClick={() => downloadFile(filename, text)}><Download size={13} />Download .txt</button>
+      <button className="button button-small" disabled={disabled} onClick={() => downloadFile(filename, outputText)}><Download size={13} />Download .txt</button>
     </div>}>
-    {inlineComments && <label className="inline-comment-toggle mb-4">
+    {xmlTabs && <fieldset className="mb-4">
+      <legend className="field-label">Output format</legend>
+      {(['CLI', 'XML'] as const).map(option => <label key={option} className="mr-4">
+        <input type="radio" name={`${id}-format`} checked={format === option}
+          onChange={() => setFormat(option)} /> {option}
+      </label>)}
+    </fieldset>}
+    {format === 'XML' && <p className="note mb-4">
+      Some RPCs are separate requests to reduce failures if global/shared config already exists. The download is a text bundle, not a single XML document.
+      Validate config actions continue to validate CLI.
+    </p>}
+    {inlineComments && format === 'CLI' && <label className="inline-comment-toggle mb-4">
       <input type="checkbox" checked={inlineComments.enabled} onChange={event => inlineComments.onChange(event.target.checked)} />
       <span><strong>Include inline Comments</strong>: Add brief # comments before each command section.</span>
     </label>}
@@ -187,13 +213,31 @@ export function OutputTabs({ tabs, filename, text: rawText, disabled = false, in
         }}
         onClick={() => setActive(tab.id)}>{tab.label}</button>)}</div>
     <div className="tab-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${active}`}>
-      <InlineComments.Provider value={inlineComments?.enabled ?? false}>{tabs.find(tab => tab.id === active)?.content}</InlineComments.Provider>
+      {format === 'CLI' ? <InlineComments.Provider value={inlineComments?.enabled ?? false}>{tabs.find(tab => tab.id === active)?.content}</InlineComments.Provider>
+        : <>{xmlTabs?.find(tab => tab.id === active)?.note && <p className="note">{xmlTabs.find(tab => tab.id === active)?.note}</p>}
+        {selectedSections.map(section => {
+          const total = section.format === 'XML' ? section.blocks.filter(block => /^<rpc(?:\s|>)/.test(block)).length : 0;
+          let operation = 0;
+          return <section key={section.title}>
+          <div className="code-heading"><button type="button" className="code-copy" disabled={disabled}
+              onClick={() => void copyText(section.blocks.join('\n\n'))}><Copy size={14} aria-hidden="true" /> Copy section</button>
+            <strong>{section.title}</strong>
+          </div>
+          {section.incomplete && <p className="issue-warning">NETCONF equivalents are not verified for one or more CLI commands.</p>}
+          {section.blocks.map((block, index) => {
+            const isRpc = section.format === 'XML' && /^<rpc(?:\s|>)/.test(block);
+            if (isRpc) operation++;
+            return <CodeBlock key={index}
+              title={`${section.title} ${isRpc ? `operation ${operation} of ${total}` : 'output'}`}
+              lines={disabled ? [] : block.split('\n')} />;
+          })}
+        </section>; })}</>}
     </div>
   </Panel>;
 }
 
 export function ResetButton({ onReset }: { onReset: () => void }) {
-  return <button className="button" onClick={() => { if (window.confirm('Restore all default values for this tool?')) onReset(); }}><RotateCcw size={14} />Reset</button>;
+  return <button className="button" onClick={() => { if (window.confirm('Restore all workbook defaults for this tool?')) onReset(); }}><RotateCcw size={14} />Reset</button>;
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

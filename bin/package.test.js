@@ -21,6 +21,15 @@ test("inlines script, stylesheet and images and leaves no ./assets/ reference", 
   assert.doesNotMatch(out, /\.\/assets\//);
 });
 
+test("the selected favicon survives standalone HTML packaging", () => {
+  const index = readFileSync("index.html", "utf8");
+  assert.match(index, /<link rel="icon" href="\.\/src\/assets\/rocket\.svg" type="image\/svg\+xml" \/>/);
+  const svg = readFileSync("src/assets/rocket.svg");
+  const built = index.replace("./src/assets/rocket.svg", "./assets/rocket.svg");
+  const result = inlineHtml(built, { "rocket.svg": svg });
+  assert.ok(result.includes(`href="data:image/svg+xml;base64,${svg.toString("base64")}"`));
+});
+
 test("fails on a reference that has no asset, or an asset that cannot be inlined", () => {
   assert.throws(() => inlineHtml(html, { ...assets, "index-abc.js": undefined, }), /cannot be inlined|toString/);
   assert.throws(() => inlineHtml(html.replace("index-abc.css", "missing.css"), assets), /unresolved asset reference \.\/assets\/missing\.css/);

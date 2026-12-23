@@ -3,75 +3,127 @@ name: Release
 # Every PR cuts a release (CONTRIBUTING.md "Versioning and releases", enforced by the
 # `changelog-check` CI job): it bumps package.json and promotes `## [Unreleased]` to
 # `## [x.y.z] - YYYY-MM-DD`. When the merge lands on main this workflow tags it `vx.y.z` and
-# creates the GitHub Release with that changelog section as notes and the two shareable builds
-# attached (`npm run package`): one self-contained .html that opens from disk, and a .zip of
-# the staged site for hosting. A push that leaves the version alone does nothing.
-# `workflow_dispatch` cuts (or re-attempts) the release for the version main is at right now.
+# creates an empty draft. Reviewed assets are attached separately and the release is
+# published only after their manifest and source-tree identity are verified.
+# A push that leaves the version alone does nothing.
+# `workflow_dispatch` creates/retries the draft or publishes its reviewed assets.
 
 on:
   push:
     branches: [main]
     paths: [package.json]
   workflow_dispatch:
+    inputs:
+      publish_reviewed:
+        description: Publish the reviewed draft after verifying the tree and manifest
+        type: boolean
+        default: false
+      reviewed_tree:
+        description: Git tree ID of the inspected candidate
+        type: string
+      manifest_sha256:
+        description: SHA-256 of the inspected SHA256SUMS.txt
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      VITE_TRANSLATOR_URL: ${{ vars.TRANSLATOR_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # HEAD^ is the previous main commit (squash merges only)
       - name: Decide whether this push cut a release
         id: version
-        env:
-          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Release must run on main"; exit 1
+          fi
           version=$(node -p "require('./package.json').version")
           previous=$(git show HEAD^:package.json 2>/dev/null | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version" || echo "")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ "$MANUAL" != "true" ] && [ "$version" = "$previous" ]; then
             echo "package.json version is still $version; nothing to release"; exit 0
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
-            echo "::warning::v$version is already tagged; nothing to release"; exit 0
+          tag_status=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null || tag_status=$?
+          if [ "$tag_status" != 0 ] && [ "$tag_status" != 2 ]; then
+            echo "::error::Could not check the remote tag"; exit 1
+          fi
+          if [ "$tag_status" = 0 ]; then
+            git fetch origin "refs/tags/v$version:refs/tags/v$version"
+            if [ "$(git rev-parse "refs/tags/v$version^{}")" != "$GITHUB_SHA" ]; then
+              echo "::error::v$version points to a different commit"; exit 1
+            fi
+            if gh release view "v$version" --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-draft"; then
+              if [ "$(cat "$RUNNER_TEMP/release-draft")" != "true" ]; then
+                echo "::error::v$version is already published; refusing to mutate it"; exit 1
+              fi
+              echo "release=true" >> "$GITHUB_OUTPUT"
+              echo "Existing draft v$version matches $GITHUB_SHA"
+              exit 0
+            fi
+            echo "::error::v$version is tagged but its release cannot be read; investigate before retrying"; exit 1
           fi
           echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "create=true" >> "$GITHUB_OUTPUT"
           echo "Cutting v$version (previous main was ${previous:-unknown})"
-      - uses: actions/setup-node@v4
-        if: steps.version.outputs.release == 'true'
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-        if: steps.version.outputs.release == 'true'
-      - name: Check the changelog, build and package
-        if: steps.version.outputs.release == 'true'
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Check the changelog and prepare release notes
+        if: steps.version.outputs.create == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           node bin/changelog.js check
           node bin/changelog.js notes "$VERSION" > "$RUNNER_TEMP/notes.md"
-          npm run package
-      - name: Tag and create the GitHub Release
-        if: steps.version.outputs.release == 'true'
+      - name: Tag and create the draft GitHub Release
+        if: steps.version.outputs.create == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "v$VERSION" release/* \
+          git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
+          gh release create "v$VERSION" \
             --target "$GITHUB_SHA" \
+            --verify-tag \
+            --draft \
             --title "v$VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md"
-          echo "::notice::Released v$VERSION: $(gh release view "v$VERSION" --json url --jq .url)"
+          echo "::notice::Created draft v$VERSION"
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
+
+  publish:
+    needs: release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_reviewed && needs.release.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify the complete draft and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.release.outputs.version }}
+          REVIEWED_TREE: ${{ inputs.reviewed_tree }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          bash bin/verify-reviewed-release.sh "$tag" "$GITHUB_SHA" "$REVIEWED_TREE" "$MANIFEST_SHA256"
+          gh release edit "$tag" --draft=false --latest

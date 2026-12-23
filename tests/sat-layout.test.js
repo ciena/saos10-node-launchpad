@@ -13,7 +13,7 @@ for (const width of [390, 768, 1101, 1440]) {
   test(`SAT endpoint controls remain usable at ${width}px`, { skip: !browser }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'snl-sat-layout-'));
     try {
-      const html = readFileSync(new URL(`../release/saos10-node-launchpad-v${version}.html`, import.meta.url), 'utf8');
+      const html = readFileSync(process.env.SNL_TEST_STANDALONE || new URL(`../release/saos10-node-launchpad-v${version}.html`, import.meta.url), 'utf8');
       const checks = `<script>
         window.addEventListener('load', async () => {
           const result = document.createElement('pre');
@@ -201,6 +201,32 @@ for (const width of [390, 768, 1101, 1440]) {
             document.getElementById('sat-test-rfc2544').click(); await tick();
             document.querySelector('[aria-label="Detail level"] [data-mode="advanced"]').click(); await tick();
             document.getElementById('sat-test-y1564').click(); await tick();
+            const satHelpCases = [
+              ['Interval', 'interval', ['successive iterations', 'Duration', 'Once', 'sampling interval']],
+              ['Frame-loss start bandwidth', 'framelossStartBandwidth', ['profile-bandwidth', 'maximum-throughput', 'throughput test first']],
+              ['Maximum samples (2-20)', 'maxSamples', ['latency', 'PDV']],
+              ['Sampling interval (100 ms steps)', 'samplingInterval', ['100 milliseconds', '1 second', '60-second', 'outage']],
+              ['Excess bandwidth (Mbps)', 'excessBandwidth', ['yellow', 'Green', 'nonzero']],
+            ];
+            for (const [label, id, snippets] of satHelpCases) {
+              const control = document.getElementById(id);
+              const originalValue = control.value;
+              const originalOutput = document.querySelector('.builder-results').textContent;
+              const button = document.querySelector('[aria-label="' + label + ' help"]');
+              expect(button?.type === 'button' && button.getAttribute('aria-haspopup') === 'dialog',
+                label + ' help button is missing or inaccessible');
+              button.click(); await tick();
+              const dialog = document.querySelector('[aria-labelledby="sat-' + id + '-help-title"]');
+              expect(dialog?.matches(':modal') && snippets.every(text => dialog.textContent.includes(text)),
+                label + ' help is missing or incomplete');
+              const bounds = dialog.getBoundingClientRect();
+              expect(bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight,
+                label + ' help overflows the viewport');
+              dialog.querySelector('form button').click(); await tick();
+              expect(!dialog.open && control.value === originalValue
+                && document.querySelector('.builder-results').textContent === originalOutput,
+                label + ' help changed configuration or failed to close');
+            }
             const mixProfile = document.getElementById('emixSequence');
             const mix = document.getElementById('customFrameMix');
             expect(mix.readOnly && mix.value === 'abceg', 'Default predefined EMIX must be read-only');
@@ -213,16 +239,34 @@ for (const width of [390, 768, 1101, 1440]) {
             expect(document.getElementById('customEmixSize')?.value === '9000'
               && document.querySelector('.builder-results').textContent.includes('sequence abuug u-frame-size 9000'),
               'Custom mix or u frame size was not generated');
-            expect(!document.getElementById('generatorHFrameSize'), 'h size must be hidden when the mix has no h');
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(mix, 'abuhg');
-            mix.dispatchEvent(new Event('input', { bubbles: true })); await tick();
             const hSize = document.getElementById('generatorHFrameSize');
             expect(hSize && hSize.value === '' && !document.querySelector('.builder-results').textContent.includes('generator-h-frame-size'),
-              'h size should be optional and default to the port value');
+              'u must expose an optional h limit defaulting to the port value');
+            expect(document.querySelector('.issues').textContent.includes('port-default h-frame limit'),
+              'Unknown port-default h limit must produce a warning');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(hSize, '1500');
+            hSize.dispatchEvent(new Event('input', { bubbles: true })); await tick();
+            expect(document.querySelector('.issues').textContent.includes('exceeds h'),
+              'u greater than explicit h must produce a warning');
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(hSize, '9200');
             hSize.dispatchEvent(new Event('input', { bubbles: true })); await tick();
-            expect(document.querySelector('.builder-results').textContent.includes('generator-h-frame-size 9200'),
-              'h size did not update generator config');
+            expect(document.querySelector('.builder-results').textContent.includes('generator-h-frame-size 9200')
+              && !document.querySelector('.issues')?.textContent.includes('exceeds h')
+              && !document.querySelector('.issues')?.textContent.includes('port-default h-frame limit'),
+              'Explicit h limit for a u-only mix did not update configuration or clear the warnings');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(mix, 'abhg');
+            mix.dispatchEvent(new Event('input', { bubbles: true })); await tick();
+            expect(document.getElementById('generatorHFrameSize')?.value === '9200'
+              && !document.getElementById('customEmixSize'), 'h-only mix must keep the h limit visible');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(mix, 'abg');
+            mix.dispatchEvent(new Event('input', { bubbles: true })); await tick();
+            expect(!document.getElementById('generatorHFrameSize')
+              && !document.querySelector('.builder-results').textContent.includes('generator-h-frame-size'),
+              'Mix without u or h must hide and omit the saved h limit');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(mix, 'abuhg');
+            mix.dispatchEvent(new Event('input', { bubbles: true })); await tick();
+            expect(document.getElementById('generatorHFrameSize')?.value === '9200',
+              'Restoring u or h must preserve the saved h limit');
             document.querySelector('[aria-label="Frame Size Mix help"]').click(); await tick();
             const mixHelp = document.querySelector('[aria-labelledby="sat-emix-help-title"]');
             expect(mixHelp?.open && mixHelp.textContent.includes('u = custom frame size'), 'EMIX help did not open');

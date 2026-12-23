@@ -1,0 +1,68 @@
+{
+ "title": "SATResultsConverter_SAOS6-SAOS8",
+ "dims": "A1:X66",
+ "merged": [
+  "B7:E7",
+  "D20:H20",
+  "B6:E6",
+  "C21:D21"
+ ],
+ "data_validations": [
+  {
+   "sqref": "F21",
+   "type": "list",
+   "formula1": "Protocol1",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C21",
+   "type": "list",
+   "formula1": "Encaps",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C19",
+   "type": "list",
+   "formula1": "$B$51:$B$55",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C18",
+   "type": "list",
+   "formula1": "$B$58:$B$66",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  }
+ ],
+ "conditional_formatting": [],
+ "col_widths": {
+  "A": 2.6640625,
+  "B": 30.5,
+  "C": 18.83203125,
+  "D": 21.1640625,
+  "E": 17.33203125,
+  "F": 18.5,
+  "G": 3.6640625,
+  "H": 18.83203125,
+  "I": 19.1640625,
+  "J": 17.83203125,
+  "K": 11.0,
+  "L": 12.33203125,
+  "M": 10.6640625,
+  "N": 1.83203125,
+  "O": 16.0,
+  "P": 15.0,
+  "Q": 15.6640625,
+  "R": 15.33203125,
+  "S": 9.83203125,
+  "T": 9.1640625
+ },
+ "images": 0
+}

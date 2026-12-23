@@ -1,0 +1,110 @@
+{
+ "title": "L3 IP-Ints",
+ "dims": "A1:AG218",
+ "merged": [
+  "B6:C6",
+  "B62:C62",
+  "B2:C2",
+  "B26:B32",
+  "B7:C7",
+  "B8:B11",
+  "B59:C59",
+  "B57:D57",
+  "B1:D1",
+  "B3:C3",
+  "B5:C5",
+  "B61:C61",
+  "B34:B39",
+  "B60:C60",
+  "B15:B24",
+  "B63:C63",
+  "B4:C4",
+  "B58:C58"
+ ],
+ "data_validations": [
+  {
+   "sqref": "D11 D13",
+   "type": "list",
+   "formula1": "tpidList",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "D2",
+   "type": "list",
+   "formula1": "SAOS",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "D10",
+   "type": "list",
+   "formula1": "NetworkType",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "D5",
+   "type": "list",
+   "formula1": "Subnet_Prefix",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "B12 D59:D63",
+   "type": "list",
+   "formula1": "YesNo",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "D6",
+   "type": "list",
+   "formula1": "PortList",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "D9",
+   "type": "list",
+   "formula1": "FixedCos",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  }
+ ],
+ "conditional_formatting": [],
+ "col_widths": {
+  "A": 2.6640625,
+  "B": 4.83203125,
+  "C": 25.0,
+  "D": 30.33203125,
+  "E": 21.6640625,
+  "F": 20.83203125,
+  "G": 8.33203125,
+  "H": 10.0,
+  "N": 30.83203125,
+  "O": 42.6640625,
+  "P": 40.0,
+  "Q": 9.5,
+  "R": 10.0,
+  "T": 8.1640625,
+  "U": 11.6640625,
+  "V": 10.0,
+  "X": 9.0,
+  "Y": 10.0,
+  "AB": 8.83203125,
+  "AD": 17.5,
+  "AE": 18.5,
+  "AF": 13.83203125,
+  "AG": 15.1640625,
+  "AH": 8.83203125
+ },
+ "images": 0
+}

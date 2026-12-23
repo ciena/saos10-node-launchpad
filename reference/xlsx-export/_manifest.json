@@ -1,0 +1,90 @@
+{
+ "defined_names": {
+  "CCMInterval": "'NID L2 EVCs'!$D$335:$D$341",
+  "DeviceType": "'NID L2 EVCs'!$D$312:$D$313",
+  "Encaps10": "'SATResultsConverter_SAOS6-SAOS8'!$B$42:$B$48",
+  "EndpointNames": "'NID L2 EVCs'!$D$354:$D$355",
+  "FixedCos": "'NID L2 EVCs'!$D$324:$D$332",
+  "FixedCoSLeft": "'NID L2 EVCs'!$B$153",
+  "FixedCoSRight": "'NID L2 EVCs'!$B$170",
+  "LowestFault": "'NID L2 EVCs'!$E$335:$E$339",
+  "pfg": "'NID L2 EVCs'!$E$344:$E$346",
+  "Priority": "'NID L2 EVCs'!$D$344:$D$351",
+  "SAOS": "#REF!",
+  "Subnet_Prefix": "#REF!",
+  "Up_Down": "'NID L2 EVCs'!$D$358:$D$359",
+  "VlanOps": "'NID L2 EVCs'!$C$301:$C$304"
+ },
+ "sheets": {
+  "START HERE": {
+   "slug": "START-HERE",
+   "cells": 13,
+   "formulas": 0,
+   "dv": 0,
+   "cf": 0
+  },
+  "SAOS10 Terms": {
+   "slug": "SAOS10-Terms",
+   "cells": 62,
+   "formulas": 2,
+   "dv": 0,
+   "cf": 0
+  },
+  "Initial Login": {
+   "slug": "Initial-Login",
+   "cells": 141,
+   "formulas": 0,
+   "dv": 0,
+   "cf": 0
+  },
+  "Sample Golden Cfgs": {
+   "slug": "Sample-Golden-Cfgs",
+   "cells": 253,
+   "formulas": 0,
+   "dv": 0,
+   "cf": 0
+  },
+  "SAOS10 Cheatsheet": {
+   "slug": "SAOS10-Cheatsheet",
+   "cells": 1553,
+   "formulas": 0,
+   "dv": 0,
+   "cf": 0
+  },
+  "NID L2 EVCs": {
+   "slug": "NID-L2-EVCs",
+   "cells": 747,
+   "formulas": 155,
+   "dv": 15,
+   "cf": 1
+  },
+  "L3 IP-Ints": {
+   "slug": "L3-IP-Ints",
+   "cells": 338,
+   "formulas": 56,
+   "dv": 7,
+   "cf": 0
+  },
+  "SATBenchmarkCreator": {
+   "slug": "SATBenchmarkCreator",
+   "cells": 388,
+   "formulas": 229,
+   "dv": 5,
+   "cf": 0
+  },
+  "SATResultsConverter_SAOS10": {
+   "slug": "SATResultsConverter-SAOS10",
+   "cells": 251,
+   "formulas": 115,
+   "dv": 4,
+   "cf": 0
+  },
+  "SATResultsConverter_SAOS6-SAOS8": {
+   "slug": "SATResultsConverter-SAOS6-SAOS8",
+   "cells": 303,
+   "formulas": 115,
+   "dv": 4,
+   "cf": 0
+  }
+ }
+}

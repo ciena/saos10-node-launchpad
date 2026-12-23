@@ -1,0 +1,71 @@
+{
+ "title": "SATBenchmarkCreator",
+ "dims": "A1:M141",
+ "merged": [
+  "H2:I2",
+  "A17:A18",
+  "D17:D18",
+  "A1:A9",
+  "A10:A16",
+  "D15:F15"
+ ],
+ "data_validations": [
+  {
+   "sqref": "C3 C7",
+   "type": "list",
+   "formula1": "$M$35:$M$37",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C15",
+   "type": "list",
+   "formula1": "$M$32:$M$33",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C10",
+   "type": "list",
+   "formula1": "$M$20:$M$21",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C11",
+   "type": "list",
+   "formula1": "$M$24:$M$27",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  },
+  {
+   "sqref": "C16",
+   "type": "list",
+   "formula1": "$M$29:$M$30",
+   "formula2": null,
+   "prompt": null,
+   "error": null
+  }
+ ],
+ "conditional_formatting": [],
+ "col_widths": {
+  "A": 5.0,
+  "B": 61.33203125,
+  "C": 52.83203125,
+  "D": 36.83203125,
+  "E": 44.1640625,
+  "F": 40.5,
+  "G": 73.1640625,
+  "H": 64.83203125,
+  "I": 81.1640625,
+  "J": 75.5,
+  "K": 50.5,
+  "M": 15.5,
+  "N": 50.5
+ },
+ "images": 0
+}

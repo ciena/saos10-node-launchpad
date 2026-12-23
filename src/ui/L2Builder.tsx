@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Maximize2, Minimize2, Share2, ShieldCheck } from 'lucide-react';
 import { Model } from '../lib/model.js';
 import * as Engine from '../generator/l2evc.js';
+import { evcXmlConfig, evcXmlFixedCos, evcXmlGlobalCfm, evcXmlOneTime, evcXmlRemoval, evcXmlVerification } from './EvcXml';
 import { CFM_EXTRA_FIELDS, CFM_EXTRA_DEFAULTS, cfmOptionActive } from '../generator/cfm-options.js';
 import { SERVICE_FIELDS, SIDE_BASIC, SIDE_ADVANCED, CFM_BASIC, CFM_ADVANCED, sideFields } from '../schema/l2-fields.js';
 import { CreatorCodeBlock as CodeBlock, Issues, L2Fields, OutputTabs, PageHead, Panel, ResetButton, Segments } from './components';
@@ -31,6 +32,21 @@ const veryAdvancedFields = (section: string): Field[] => CFM_EXTRA_FIELDS.filter
   path: `cfm.${f.key}`, label: f.label, type: f.type === 'check' ? 'check' : 'text', options: f.options,
   hint: f.hint, tier: 'advanced', when: input => cfmOptionActive(input.cfm, f),
 }));
+
+/** The saved L2 EVC Builder service, as the SAT benchmark copies it. */
+export function l2SatSettings() {
+  let saved: unknown = null;
+  try { saved = JSON.parse(localStorage.getItem('snl-l2evc-state') ?? localStorage.getItem('tbf-l2evc-state') ?? 'null'); }
+  catch { saved = null; }
+  const input = Engine.normalize(isRecord(saved) ? saved : {});
+  const left = Engine.generate(input).vars.left;
+  return {
+    name: String(input.serviceName),
+    vlan: input.left.untagged ? '0' : String(left.ranges[0]?.min ?? input.left.vlan),
+    port: String(left.lp),
+    flowPoint: String(left.fp),
+  };
+}
 
 export function useL2Model() {
   const [model] = useState(() => {
@@ -109,6 +125,13 @@ export function L2Builder() {
   }>
     <L2Fields input={input} fields={[...CFM_BASIC, ...CFM_ADVANCED]} advanced={advanced}
       onChange={change} onFocus={objects => model.focus(objects)} />
+    {input.cfm.enabled && !input.cfm.dmm && !input.cfm.slm && !input.cfm.staticRemoteMac &&
+      <p className="entry-note">Remote MEPs are discovered by CCM. Set a static remote MAC or enable a
+        measurement to configure a Remote MEP ID.</p>}
+    {input.cfm.enabled && advanced && (['dmm', 'slm'] as const).map(kind =>
+      input.cfm[kind] && input.cfm[`${kind}MessagePeriod`] ?
+        <p key={kind} className="entry-note">{kind.toUpperCase()} interval is overridden by the Very Advanced message period
+          ({input.cfm[`${kind}MessagePeriod`]} ms). Clear the override to use the interval selector.</p> : null)}
     {advanced && <button type="button" className="text-action mt-5" aria-expanded={veryAdvanced} aria-controls="very-advanced-oam"
       onClick={() => setVeryAdvanced(!veryAdvanced)}>{veryAdvanced ? 'Hide' : 'Show'} Very Advanced</button>}
     {advanced && veryAdvanced && <div id="very-advanced-oam" className="mt-5">
@@ -127,11 +150,29 @@ export function L2Builder() {
   const commandLines = [...out.config, ...(input.cfm.enabled ? out.cfm.config : [])].filter(line => !line.skip);
   const fullText = [
     '# Config', Engine.configText(out), '# Verify', ...out.show, ...(input.cfm.enabled ? out.cfm.show : []),
-    '# Remove - check shared classifier usage', 'config', ...out.nuke, 'exit',
+    '# Remove - manual commands based on this draft; independently verify the target, ownership and dependencies.',
+    '# Classifiers and CFM associations may be shared. Review all impacts before applying.',
+    'config', ...out.nuke, 'exit',
   ].join('\n');
+  const xmlTabs = [
+    { id: 'config', sections: [
+      evcXmlConfig(out),
+      ...(['left', 'right'] as const).filter(side => out.fixedCos[side].used)
+        .map(side => evcXmlFixedCos(out, side)),
+    ] },
+    { id: 'show', sections: [evcXmlVerification(out)] },
+    { id: 'nuke', sections: [evcXmlRemoval(out)] },
+    { id: 'global', sections: [
+      evcXmlGlobalCfm(out),
+      evcXmlOneTime(out, 'classifiers'),
+      ...((input.left.l2cp || input.right.l2cp) ? [evcXmlOneTime(out, 'l2cp')] : []),
+      evcXmlOneTime(out, 'meters'),
+    ] },
+  ];
   const output = <OutputTabs filename={`${input.serviceName || 'service'}-l2evc.txt`} text={fullText} disabled={errors.length > 0}
+    xmlTabs={xmlTabs}
     actions={<button className="button button-small" disabled={errors.length > 0} onClick={() => startConfigReview(
-      Engine.configText(out), 'L2 EVC builder', input.device === Engine.DEVICE_392X ? 'cn3926' : 'cn5164')}>
+      Engine.configText(out), 'L2 EVC builder', '')}>
       <ShieldCheck size={13} />Validate config
     </button>}
     inlineComments={{ enabled: inlineComments, onChange: setInlineComments }} tabs={[
@@ -139,8 +180,13 @@ export function L2Builder() {
       <CodeBlock title="Service configuration" lines={errors.length ? [] : ['config', ...commandLines, 'exit']} highlighted={focused} onFocus={objects => model.focus(objects)} />
       {(['left', 'right'] as const).filter(side => out.fixedCos[side].used).map(side => <CodeBlock key={side} title={`Fixed CoS profile - ${side}`} lines={out.fixedCos[side].lines} />)}
     </> },
-    { id: 'show', label: 'Verify', content: <CodeBlock title="Service & CFM verification" lines={[...out.show, ...(input.cfm.enabled ? out.cfm.show : [])]} /> },
-    { id: 'nuke', label: 'Remove', content: <><p className="note">Shared classifiers may be used by other services. Check before removing.</p><CodeBlock title="Service removal" lines={errors.length ? [] : ['config', ...out.nuke, 'exit']} /></> },
+    { id: 'show', label: 'Verify', content: <>
+      <CodeBlock title="Service & CFM verification" individualCopy copySingle
+        lines={[...out.show, ...(input.cfm.enabled ? out.cfm.show : [])]} />
+    </> },
+    { id: 'nuke', label: 'Remove', content: <>
+      <CodeBlock title="Service removal" lines={errors.length ? [] : ['config', ...out.nuke, 'exit']} />
+    </> },
     { id: 'global', label: 'One-time setup', content: <>
       <CodeBlock title="Global CFM" lines={out.cfm.global} />
       <CodeBlock title="Template classifiers" lines={Engine.SAMPLE_ONE_TIME.classifiers} />
@@ -169,7 +215,8 @@ export function L2Builder() {
       <Diagram model={model} kind={visual} />
     </div>
   </Panel>;
-  const result = <div className="builder-results">{!walkExpanded && packetWalk}<Issues errors={errors} warnings={warnings} />{output}</div>;
+  const result = <div className="builder-results">{!walkExpanded && packetWalk}
+    <Issues errors={errors} warnings={warnings} />{output}</div>;
   const steps = ['Service', 'Left endpoint', 'Right endpoint', 'Service OAM', 'Review & copy'];
   return <>
     <PageHead eyebrow="CONFIGURE / ETHERNET SERVICES" title="Single-node service creator."

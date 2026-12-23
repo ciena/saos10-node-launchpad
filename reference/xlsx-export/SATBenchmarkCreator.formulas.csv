@@ -1,0 +1,232 @@
+cell,formula,cached_value
+B4,"=IF(C3=""SAOS10"",""Generator Flow Point (SAOS10) Name"",IF(C3=""SAOS8"",""Generator SubPort (SAOS8) Name"",""(field ignored for SAOS6)""))",Generator Flow Point (SAOS10) Name
+D4,"=IF($C$3=""SAOS10"",""To find Flow Point Name (SAOS10) -->"",IF($C$3=""SAOS8"",""To find SubPort Name (SAOS8) -->"",""""))",To find Flow Point Name (SAOS10) -->
+E4,"=IF($C$3=""SAOS10"",_xlfn.CONCAT(""show run config section fps | grep "",$C$2),IF($C$3=""SAOS8"",_xlfn.CONCAT(""conf search string """"sub-port add"""" | grep "",$C$2),""""))",show run config section fps | grep 1337
+D5,"=_xlfn.CONCAT(""To find Generator's Client Port ("",C3,"") -->"")",To find Generator's Client Port (SAOS10) -->
+E5,"=IF($C$3=""SAOS10"",_xlfn.CONCAT(""show run config section fps | grep "",$C$4),IF($C$3=""SAOS8"",_xlfn.CONCAT(""conf search string parent-port | grep "",$C$4),_xlfn.CONCAT(""conf search string """"ethernet add"""""")))",show run config section fps | grep 6_evpl-example-v1337_1
+D6,"=_xlfn.CONCAT(""To find Reflector's BM MAC ("",C7,"") -->"")",To find Reflector's BM MAC (SAOS10) -->
+E6,"=IF(C7=""SAOS10"",""show system mac | grep shared"",IF(C7=""SAOS8"",""chassis show mac | grep Bench"",""chassis show mac""))",show system mac | grep shared
+B8,"=IF(C7=""SAOS10"",""Reflector Flow Point (SAOS10) Name"",IF(C7=""SAOS8"",""Reflector SubPort (SAOS8) Name"",""(field not ignored for SAOS6)""))",Reflector Flow Point (SAOS10) Name
+D8,"=_xlfn.CONCAT(IF($C$7=""SAOS10"",""To find Flow Point Name (SAOS10)"",IF($C$7=""SAOS8"",""To find SubPort Name (SAOS8)"",""Ignored (SAOS6)"")),"" -->"")",To find Flow Point Name (SAOS10) -->
+E8,"=IF($C$7=""SAOS10"",_xlfn.CONCAT(""show run config section fps | grep "",$C$2),IF($C$7=""SAOS8"",_xlfn.CONCAT(""conf search string """"sub-port add"""" | grep "",$C$2),""(not used)""))",show run config section fps | grep 1337
+D9,"=_xlfn.CONCAT(""To find Reflector's Client Port ("",C7,"") -->"")",To find Reflector's Client Port (SAOS10) -->
+E9,"=IF($C$7=""SAOS10"",_xlfn.CONCAT(""show run config section fps | grep "",$C$8),IF($C$7=""SAOS8"",_xlfn.CONCAT(""conf search string parent-port | grep "",$C$8),_xlfn.CONCAT(""conf search string """"ethernet add"""""")))",show run config section fps | grep 6_evpl-example-v1337_1
+B15,"=IF(C3=""SAOS10"",""(SAOS10-only) Present Results in Ethernet Line Rate or Frame Size
+(e.g. If 64byte BW => 1Gbps-Transport, 761.9Mbps-Payload)"",""Ignored (SAOS6/8)"")","(SAOS10-only) Present Results in Ethernet Line Rate or Frame Size
+(e.g. If 64byte BW => 1Gbps-Transport, 761.9Mbps-Payload)"
+B20,"=IFERROR(IF($C$3=""SAOS10"",IF(G20>0,G20,""""),IF($C$3=""SAOS8"",IF(H20>0,H20,""""),IF(I20>0,I20,""""))),"""")",## Generator Config (SAOS10)
+C20,"=IFERROR(IF($C$7=""SAOS10"",IF(G62>0,G62,""""),IF($C$7=""SAOS8"",IF(H62>0,H62,""""),IF(I62>0,I62,""""))),"""")",## Reflector Config (SAOS10)
+B21,"=IFERROR(IF($C$3=""SAOS10"",IF(G21>0,G21,""""),IF($C$3=""SAOS8"",IF(H21>0,H21,""""),IF(I21>0,I21,""""))),"""")",config
+C21,"=IFERROR(IF($C$7=""SAOS10"",IF(G63>0,G63,""""),IF($C$7=""SAOS8"",IF(H63>0,H63,""""),IF(I63>0,I63,""""))),"""")",config
+D21,"=IFERROR(IF($C$3=""SAOS10"",IF(G81>0,G81,""""),IF($C$3=""SAOS8"",H81,I81)),"""")",# Connectivity Check (Is reflector/loopback working?)
+B22,"=IFERROR(IF($C$3=""SAOS10"",IF(G22>0,G22,""""),IF($C$3=""SAOS8"",IF(H22>0,H22,""""),IF(I22>0,I22,""""))),"""")",sat sat-global admin-state enabled 
+C22,"=IFERROR(IF($C$7=""SAOS10"",IF(G64>0,G64,""""),IF($C$7=""SAOS8"",IF(H64>0,H64,""""),IF(I64>0,I64,""""))),"""")",sat sat-global admin-state enabled 
+D22,"=IFERROR(IF($C$3=""SAOS10"",IF(G82>0,G82,""""),IF($C$3=""SAOS8"",H82,I82)),"""")",sat ping test-instances test-instance evpl-example-v1337
+H22,"=_xlfn.CONCAT(""benchmark generator kpi-profile set name CLI_no_loss_saos8 "",IF(C2=0,""untagged"",""pcp ""&I4),"" throughput-min 0.0010 frameloss-max 0.0010 latency-max 10 pdv-max 2 max-num-outages 0"")",benchmark generator kpi-profile set name CLI_no_loss_saos8 pcp 4 throughput-min 0.0010 frameloss-max 0.0010 latency-max 10 pdv-max 2 max-num-outages 0
+I22,"=_xlfn.CONCAT(""benchmark generator kpi-profile set name CLI_no_loss_saos6 "",IF(C2=0,""untagged"",""pcp ""&I4),"" throughput-min 0.0001 frameloss-max 0.0001 latency-max 10 pdv-max 2 max-num-outages 0"")",benchmark generator kpi-profile set name CLI_no_loss_saos6 pcp 4 throughput-min 0.0001 frameloss-max 0.0001 latency-max 10 pdv-max 2 max-num-outages 0
+B23,"=IFERROR(IF($C$3=""SAOS10"",IF(G23>0,G23,""""),IF($C$3=""SAOS8"",IF(H23>0,H23,""""),IF(I23>0,I23,""""))),"""")",sat kpi-profile CLI_no_loss_saos10 pcp 4 throughput 1 frameloss 1 latency 10 pdv 2 
+C23,"=IFERROR(IF($C$7=""SAOS10"",IF(G65>0,G65,""""),IF($C$7=""SAOS8"",IF(H65>0,H65,""""),IF(I65>0,I65,""""))),"""")",sat entity sat_evpl-example-v1337 port 6 role reflector reflection-level l2-to-l4 assoc-gen-vendor-type ciena reflector-mac-validation true mode in-service admin-state enabled
+D23,"=IFERROR(IF($C$3=""SAOS10"",IF(G83>0,G83,""""),IF($C$3=""SAOS8"",H83,I83)),"""")",# Start Test
+G23,"=_xlfn.CONCAT(""sat kpi-profile CLI_no_loss_saos10 "",IF(C2=0,""untagged"",""pcp ""&I4),"" throughput 1 frameloss 1 latency 10 pdv 2 "")",sat kpi-profile CLI_no_loss_saos10 pcp 4 throughput 1 frameloss 1 latency 10 pdv 2 
+H23,"=CONCATENATE(""benchmark create generator name Gen-"", $C$1,"" port "",C5)",benchmark create generator name Gen-evpl-example-v1337 port 6
+I23,"=CONCATENATE(""benchmark create generator name Gen-"", $C$1,"" port "",C5)",benchmark create generator name Gen-evpl-example-v1337 port 6
+B24,"=IFERROR(IF($C$3=""SAOS10"",IF(G24>0,G24,""""),IF($C$3=""SAOS8"",IF(H24>0,H24,""""),IF(I24>0,I24,""""))),"""")",sat test-profile prof_evpl-example-v1337 bandwidth 500 excess-bandwidth 500 max-searches 1 kpi-profile-name CLI_no_loss_saos10 duration tOnce dst-mac 02:00:00:00:00:02 encap-type dot1Q c-pcp pcp4 c-vid 1337 dscp 0 src-addr 192.0.2.1 dst-addr 192.0.2.2 throughput-test true latency-test true frameloss-test true pdv-test true tput-bw-calculation-mode transport frmloss-bw-calculation-mode transport frame-size 64 128 9000
+C24,"=IFERROR(IF($C$7=""SAOS10"",IF(G66>0,G66,""""),IF($C$7=""SAOS8"",IF(H66>0,H66,""""),IF(I66>0,I66,""""))),"""")",sat test-instance evpl-example-v1337 flow-point-id 6_evpl-example-v1337_1 admin-state enabled
+D24,"=IFERROR(IF($C$3=""SAOS10"",IF(G84>0,G84,""""),IF($C$3=""SAOS8"",H84,I84)),"""")",sat start test-instances test-instance evpl-example-v1337
+G24,"=_xlfn.CONCAT(""sat test-profile prof_"",C1,"" bandwidth "",C12,"" excess-bandwidth "",C12,"" max-searches "",I3,"" kpi-profile-name CLI_no_loss_saos10 duration t"",C11,"" dst-mac "",C6,IF(C2=0,"""","" encap-type dot1Q c-pcp pcp""&I4&"" c-vid ""&C2),"" dscp 0 src-addr "",C17,"" dst-addr "",C18,"" "",IF(ISNUMBER(SEARCH(""throughput"",C14)),""throughput-test true"",""""),"" "",IF(ISNUMBER(SEARCH(""latency"",C14)),""latency-test true"",""""),"" "",IF(ISNUMBER(SEARCH(""frameloss"",C14)),""frameloss-test true"",""""),"" "",IF(ISNUMBER(SEARCH(""pdv"",C14)),""pdv-test true"",""""),"" tput-bw-calculation-mode "",C15,"" frmloss-bw-calculation-mode "",C15,"" frame-size "",SUBSTITUTE(C13,"","","" ""))",sat test-profile prof_evpl-example-v1337 bandwidth 500 excess-bandwidth 500 max-searches 1 kpi-profile-name CLI_no_loss_saos10 duration tOnce dst-mac 02:00:00:00:00:02 encap-type dot1Q c-pcp pcp4 c-vid 1337 dscp 0 src-addr 192.0.2.1 dst-addr 192.0.2.2 throughput-test true latency-test true frameloss-test true pdv-test true tput-bw-calculation-mode transport frmloss-bw-calculation-mode transport frame-size 64 128 9000
+H24,"=CONCATENATE(""benchmark generator set name Gen-"", $C$1,"" mode "",C10)",benchmark generator set name Gen-evpl-example-v1337 mode in-service
+I24,"=CONCATENATE(""benchmark generator set name Gen-"",$C$1,"" mode "",IF(C10=""evc-out-of-service"",""vid-out-of-service"",C10))",benchmark generator set name Gen-evpl-example-v1337 mode in-service
+B25,"=IFERROR(IF($C$3=""SAOS10"",IF(G25>0,G25,""""),IF($C$3=""SAOS8"",IF(H25>0,H25,""""),IF(I25>0,I25,""""))),"""")",sat entity sat_evpl-example-v1337 port 6 role generator mode in-service admin-state enabled
+C25,"=IFERROR(IF($C$7=""SAOS10"",IF(G67>0,G67,""""),IF($C$7=""SAOS8"",IF(H67>0,H67,""""),IF(I67>0,I67,""""))),"""")",exit
+D25,"=IFERROR(IF($C$3=""SAOS10"",IF(G85>0,G85,""""),IF($C$3=""SAOS8"",H85,I85)),"""")","# Test Status (finished when your tests show ""Done"")"
+G25,"=_xlfn.CONCAT(""sat entity sat_"",C1,"" port "",C5,"" role generator mode "",C10,"" admin-state enabled"")",sat entity sat_evpl-example-v1337 port 6 role generator mode in-service admin-state enabled
+H25,"=CONCATENATE(""benchmark profile create name prof-"",C1)",benchmark profile create name prof-evpl-example-v1337
+I25,"=CONCATENATE(""benchmark profile create name prof-"",C1)",benchmark profile create name prof-evpl-example-v1337
+B26,"=IFERROR(IF($C$3=""SAOS10"",IF(G26>0,G26,""""),IF($C$3=""SAOS8"",IF(H26>0,H26,""""),IF(I26>0,I26,""""))),"""")",sat test-instance evpl-example-v1337 flow-point-id 6_evpl-example-v1337_1 profile prof_evpl-example-v1337 c-vid 1337 admin-state enabled
+C26,"=IFERROR(IF($C$7=""SAOS10"",IF(G68>0,G68,""""),IF($C$7=""SAOS8"",IF(H68>0,H68,""""),IF(I68>0,I68,""""))),"""")",
+D26,"=IFERROR(IF($C$3=""SAOS10"",IF(G86>0,G86,""""),IF($C$3=""SAOS8"",H86,I86)),"""")",show sat test-instances test-instance evpl-example-v1337 status
+G26,"=_xlfn.CONCAT(""sat test-instance "",C1,"" flow-point-id "",C4,"" profile prof_"",C1,IF(C2=0,"" untagged true"", _xlfn.CONCAT("" c-vid "",C2)),"" admin-state enabled"")",sat test-instance evpl-example-v1337 flow-point-id 6_evpl-example-v1337_1 profile prof_evpl-example-v1337 c-vid 1337 admin-state enabled
+H26,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" bandwidth "",C12)",benchmark profile configuration set name prof-evpl-example-v1337 bandwidth 500
+I26,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" bandwidth "",C12)",benchmark profile configuration set name prof-evpl-example-v1337 bandwidth 500
+B27,"=IFERROR(IF($C$3=""SAOS10"",IF(G27>0,G27,""""),IF($C$3=""SAOS8"",IF(H27>0,H27,""""),IF(I27>0,I27,""""))),"""")",exit
+C27,"=IFERROR(IF($C$7=""SAOS10"",IF(G69>0,G69,""""),IF($C$7=""SAOS8"",IF(H69>0,H69,""""),IF(I69>0,I69,""""))),"""")",
+D27,"=IFERROR(IF($C$3=""SAOS10"",IF(G87>0,G87,""""),IF($C$3=""SAOS8"",H87,I87)),"""")","# Test Statistics (e.g. copy/Paste into Doc for ""Results Report"")"
+H27,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" interval completion"")",benchmark profile configuration set name prof-evpl-example-v1337 interval completion
+I27,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" interval completion"")",benchmark profile configuration set name prof-evpl-example-v1337 interval completion
+B28,"=IFERROR(IF($C$3=""SAOS10"",IF(G28>0,G28,""""),IF($C$3=""SAOS8"",IF(H28>0,H28,""""),IF(I28>0,I28,""""))),"""")",
+D28,"=IFERROR(IF($C$3=""SAOS10"",IF(G88>0,G88,""""),IF($C$3=""SAOS8"",H88,I88)),"""")",show sat test-instances test-instance evpl-example-v1337 statistics
+H28,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" duration "",C11)",benchmark profile configuration set name prof-evpl-example-v1337 duration Once
+I28,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" duration "",C11)",benchmark profile configuration set name prof-evpl-example-v1337 duration Once
+B29,"=IFERROR(IF($C$3=""SAOS10"",IF(G29>0,G29,""""),IF($C$3=""SAOS8"",IF(H29>0,H29,""""),IF(I29>0,I29,""""))),"""")","## (see below for ""Remove"" configs)"
+C29,"=IFERROR(IF($C$7=""SAOS10"",IF(G70>0,G70,""""),IF($C$7=""SAOS8"",IF(H70>0,H70,""""),IF(I70>0,I70,""""))),"""")",## REMOVE Reflector Config (SAOS10)
+D29,"=IFERROR(IF($C$3=""SAOS10"",IF(G89>0,G89,""""),IF($C$3=""SAOS8"",H89,I89)),"""")",
+H29,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" frame-size-list "",C13)","benchmark profile configuration set name prof-evpl-example-v1337 frame-size-list 64,128,9000"
+I29,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" frame-size-list "",C13)","benchmark profile configuration set name prof-evpl-example-v1337 frame-size-list 64,128,9000"
+B30,"=IFERROR(IF($C$3=""SAOS10"",IF(G30>0,G30,""""),IF($C$3=""SAOS8"",IF(H30>0,H30,""""),IF(I30>0,I30,""""))),"""")",
+C30,"=IFERROR(IF($C$7=""SAOS10"",IF(G71>0,G71,""""),IF($C$7=""SAOS8"",IF(H71>0,H71,""""),IF(I71>0,I71,""""))),"""")",config
+D30,"=IFERROR(IF($C$3=""SAOS10"",IF(G90>0,G90,""""),IF($C$3=""SAOS8"",H90,I90)),"""")","# To Stop Test, prematurely"
+H30,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" max-bw-search ""&I3)",benchmark profile configuration set name prof-evpl-example-v1337 max-bw-search 1
+I30,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" max-bw-search ""&I3)",benchmark profile configuration set name prof-evpl-example-v1337 max-bw-search 1
+B31,"=IFERROR(IF($C$3=""SAOS10"",IF(G31>0,G31,""""),IF($C$3=""SAOS8"",IF(H31>0,H31,""""),IF(I31>0,I31,""""))),"""")",
+C31,"=IFERROR(IF($C$7=""SAOS10"",IF(G72>0,G72,""""),IF($C$7=""SAOS8"",IF(H72>0,H72,""""),IF(I72>0,I72,""""))),"""")",sat sat-global admin-state disabled 
+D31,"=IFERROR(IF($C$3=""SAOS10"",IF(G91>0,G91,""""),IF($C$3=""SAOS8"",H91,I91)),"""")",sat stop test-instances test-instance evpl-example-v1337
+H31,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" kpi-profile CLI_no_loss_saos8"")",benchmark profile configuration set name prof-evpl-example-v1337 kpi-profile CLI_no_loss_saos8
+I31,"=CONCATENATE(""benchmark profile configuration set name prof-"",C1,"" kpi-profile CLI_no_loss_saos6"")",benchmark profile configuration set name prof-evpl-example-v1337 kpi-profile CLI_no_loss_saos6
+B32,"=IFERROR(IF($C$3=""SAOS10"",IF(G32>0,G32,""""),IF($C$3=""SAOS8"",IF(H32>0,H32,""""),IF(I32>0,I32,""""))),"""")",
+C32,"=IFERROR(IF($C$7=""SAOS10"",IF(G73>0,G73,""""),IF($C$7=""SAOS8"",IF(H73>0,H73,""""),IF(I73>0,I73,""""))),"""")",sat test-instance evpl-example-v1337 admin-state disabled
+D32,"=IFERROR(IF($C$3=""SAOS10"",IF(G92>0,G92,""""),IF($C$3=""SAOS8"",H92,I92)),"""")",# To Clear Statistics b/t tests
+H32,"=CONCATENATE(""benchmark profile traffic set name prof-"",C1,"" "",C14)",benchmark profile traffic set name prof-evpl-example-v1337 throughput latency frameloss pdv
+I32,"=CONCATENATE(""benchmark profile traffic set name prof-"",C1,"" "",C14)",benchmark profile traffic set name prof-evpl-example-v1337 throughput latency frameloss pdv
+B33,"=IFERROR(IF($C$3=""SAOS10"",IF(G33>0,G33,""""),IF($C$3=""SAOS8"",IF(H33>0,H33,""""),IF(I33>0,I33,""""))),"""")",
+C33,"=IFERROR(IF($C$7=""SAOS10"",IF(G74>0,G74,""""),IF($C$7=""SAOS8"",IF(H74>0,H74,""""),IF(I74>0,I74,""""))),"""")",no sat test-instance evpl-example-v1337
+D33,"=IFERROR(IF($C$3=""SAOS10"",IF(G93>0,G93,""""),IF($C$3=""SAOS8"",H93,I93)),"""")",clear sat test-instances test-instance evpl-example-v1337 statistics
+H33,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" dst-mac "",C6)",benchmark profile payload set name prof-evpl-example-v1337 dst-mac 02:00:00:00:00:02
+I33,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" dst-mac "",C6)",benchmark profile payload set name prof-evpl-example-v1337 dst-mac 02:00:00:00:00:02
+B34,"=IFERROR(IF($C$3=""SAOS10"",IF(G34>0,G34,""""),IF($C$3=""SAOS8"",IF(H34>0,H34,""""),IF(I34>0,I34,""""))),"""")",
+C34,"=IFERROR(IF($C$7=""SAOS10"",IF(G75>0,G75,""""),IF($C$7=""SAOS8"",IF(H75>0,H75,""""),IF(I75>0,I75,""""))),"""")",sat entity sat_evpl-example-v1337 admin-state disabled
+D34,"=IFERROR(IF($C$3=""SAOS10"",IF(G94>0,G94,""""),IF($C$3=""SAOS8"",H94,I94)),"""")",clear flow-points statistics
+H34,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" pdu-type ip"")",benchmark profile payload set name prof-evpl-example-v1337 pdu-type ip
+I34,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" pdu-type ip"")",benchmark profile payload set name prof-evpl-example-v1337 pdu-type ip
+B35,"=IFERROR(IF($C$3=""SAOS10"",IF(G35>0,G35,""""),IF($C$3=""SAOS8"",IF(H35>0,H35,""""),IF(I35>0,I35,""""))),"""")",
+C35,"=IFERROR(IF($C$7=""SAOS10"",IF(G76>0,G76,""""),IF($C$7=""SAOS8"",IF(H76>0,H76,""""),IF(I76>0,I76,""""))),"""")",no sat entity sat_evpl-example-v1337
+D35,"=IFERROR(IF($C$3=""SAOS10"",IF(G95>0,G95,""""),IF($C$3=""SAOS8"",H95,I95)),"""")",clear ettps statistics
+H35,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" ip-src-addr 192.0.2.1"")",benchmark profile payload set name prof-evpl-example-v1337 ip-src-addr 192.0.2.1
+I35,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" ip-src-addr 192.0.2.1"")",benchmark profile payload set name prof-evpl-example-v1337 ip-src-addr 192.0.2.1
+B36,"=IFERROR(IF($C$3=""SAOS10"",IF(G36>0,G36,""""),IF($C$3=""SAOS8"",IF(H36>0,H36,""""),IF(I36>0,I36,""""))),"""")",
+C36,"=IFERROR(IF($C$7=""SAOS10"",IF(G77>0,G77,""""),IF($C$7=""SAOS8"",IF(H77>0,H77,""""),IF(I77>0,I77,""""))),"""")",exit
+D36,"=IFERROR(IF($C$3=""SAOS10"",IF(G96>0,G96,""""),IF($C$3=""SAOS8"",H96,I96)),"""")",
+H36,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" ip-dest-addr 192.0.2.2"")",benchmark profile payload set name prof-evpl-example-v1337 ip-dest-addr 192.0.2.2
+I36,"=CONCATENATE(""benchmark profile payload set name prof-"",C1,"" ip-dest-addr 192.0.2.2"")",benchmark profile payload set name prof-evpl-example-v1337 ip-dest-addr 192.0.2.2
+B37,"=IFERROR(IF($C$3=""SAOS10"",IF(G37>0,G37,""""),IF($C$3=""SAOS8"",IF(H37>0,H37,""""),IF(I37>0,I37,""""))),"""")",
+C37,"=IFERROR(IF($C$7=""SAOS10"",IF(G78>0,G78,""""),IF($C$7=""SAOS8"",IF(H78>0,H78,""""),IF(I78>0,I78,""""))),"""")",
+D37,"=IFERROR(IF($C$3=""SAOS10"",IF(G97>0,G97,""""),IF($C$3=""SAOS8"",H97,I97)),"""")",# FP and Port Statistics
+H37,"=IF(C2=0,""! unused for untagged EVC"",CONCATENATE(""benchmark profile payload set name prof-"",C1,"" vlan-encap-type dot1q""))",benchmark profile payload set name prof-evpl-example-v1337 vlan-encap-type dot1q
+I37,"=IF(C2=0,""! unused for untagged EVC"",CONCATENATE(""benchmark profile payload set name prof-"",C1,"" vlan-encap-type dot1q""))",benchmark profile payload set name prof-evpl-example-v1337 vlan-encap-type dot1q
+B38,"=IFERROR(IF($C$3=""SAOS10"",IF(G38>0,G38,""""),IF($C$3=""SAOS8"",IF(H38>0,H38,""""),IF(I38>0,I38,""""))),"""")",
+C38,"=IFERROR(IF($C$7=""SAOS10"",IF(G79>0,G79,""""),IF($C$7=""SAOS8"",IF(H79>0,H79,""""),IF(I79>0,I79,""""))),"""")",show run config | grep sat
+D38,"=IFERROR(IF($C$3=""SAOS10"",IF(G98>0,G98,""""),IF($C$3=""SAOS8"",H98,I98)),"""")",show flow-point statistics
+H38,"=IF(C2=0,""! unused for untagged EVC"",CONCATENATE(""benchmark profile payload set name prof-"",C1,"" c-pcp ""&I4))",benchmark profile payload set name prof-evpl-example-v1337 c-pcp 4
+I38,"=IF(C2=0,""! unused for untagged EVC"",CONCATENATE(""benchmark profile payload set name prof-"",C1,"" c-pcp ""&I4))",benchmark profile payload set name prof-evpl-example-v1337 c-pcp 4
+B39,"=IFERROR(IF($C$3=""SAOS10"",IF(G39>0,G39,""""),IF($C$3=""SAOS8"",IF(H39>0,H39,""""),IF(I39>0,I39,""""))),"""")",
+C39,"=IFERROR(IF($C$7=""SAOS10"",IF(G80>0,G80,""""),IF($C$7=""SAOS8"",IF(H80>0,H80,""""),IF(I80>0,I80,""""))),"""")",
+D39,"=IFERROR(IF($C$3=""SAOS10"",IF(G99>0,G99,""""),IF($C$3=""SAOS8"",H99,I99)),"""")",show flow-points flow-point 6_evpl-example-v1337_1 statistics
+H39,"=CONCATENATE(""benchmark test create name TestGen-"",C1,""-"",C2,"" profile prof-"",C1,IF(C2=0,"""",_xlfn.CONCAT("" vtag-stack "", C2)),"" sub-port "",C4)",benchmark test create name TestGen-evpl-example-v1337-1337 profile prof-evpl-example-v1337 vtag-stack 1337 sub-port 6_evpl-example-v1337_1
+I39,"=CONCATENATE(""benchmark profile enable name prof-"",C1)",benchmark profile enable name prof-evpl-example-v1337
+B40,"=IFERROR(IF($C$3=""SAOS10"",IF(G40>0,G40,""""),IF($C$3=""SAOS8"",IF(H40>0,H40,""""),IF(I40>0,I40,""""))),"""")",
+D40,"=IFERROR(IF($C$3=""SAOS10"",IF(G100>0,G100,""""),IF($C$3=""SAOS8"",H100,I100)),"""")",show ettps ettp 6 statisitics
+I40,"=CONCATENATE(""benchmark test create name TestGen-"",C1,""-"",C2,"" profile prof-"",C1,IF(C2=0,"""",_xlfn.CONCAT("" vtag-stack "", C2)))",benchmark test create name TestGen-evpl-example-v1337-1337 profile prof-evpl-example-v1337 vtag-stack 1337
+B41,"=IFERROR(IF($C$3=""SAOS10"",IF(G41>0,G41,""""),IF($C$3=""SAOS8"",IF(H41>0,H41,""""),IF(I41>0,I41,""""))),"""")",
+D41,"=IFERROR(IF($C$3=""SAOS10"",IF(G101>0,G101,""""),IF($C$3=""SAOS8"",H101,I101)),"""")",show ettps ettp 6 throughput sample-count 1 sample-interval 10 scale kilo
+H41,"=CONCATENATE(""benchmark generator enable name Gen-"",C1)",benchmark generator enable name Gen-evpl-example-v1337
+B42,"=IFERROR(IF($C$3=""SAOS10"",IF(G42>0,G42,""""),IF($C$3=""SAOS8"",IF(H42>0,H42,""""),IF(I42>0,I42,""""))),"""")",
+D42,"=IFERROR(IF($C$3=""SAOS10"",IF(G102>0,G102,""""),IF($C$3=""SAOS8"",H102,I102)),"""")",show flow-points flow-point 6_evpl-example-v1337_1 statistics
+H42,"=CONCATENATE(""benchmark test enable name TestGen-"",C1,""-"",C2)",benchmark test enable name TestGen-evpl-example-v1337-1337
+I42,"=CONCATENATE(""benchmark generator enable name Gen-"",C1)",benchmark generator enable name Gen-evpl-example-v1337
+B43,"=IFERROR(IF($C$3=""SAOS10"",IF(G43>0,G43,""""),IF($C$3=""SAOS8"",IF(H43>0,H43,""""),IF(I43>0,I43,""""))),"""")",
+D43,"=IFERROR(IF($C$3=""SAOS10"",IF(G103>0,G103,""""),IF($C$3=""SAOS8"",H103,I103)),"""")",show ettps ettp 6 statisitics
+I43,"=CONCATENATE(""benchmark test enable name TestGen-"",C1,""-"",C2)",benchmark test enable name TestGen-evpl-example-v1337-1337
+B44,"=IFERROR(IF($C$3=""SAOS10"",IF(G44>0,G44,""""),IF($C$3=""SAOS8"",IF(H44>0,H44,""""),IF(I44>0,I44,""""))),"""")",
+D44,"=IFERROR(IF($C$3=""SAOS10"",IF(G104>0,G104,""""),IF($C$3=""SAOS8"",H104,I104)),"""")",show ettps ettp 6 throughput sample-count 1 sample-interval 10 scale kilo
+B45,"=IFERROR(IF($C$3=""SAOS10"",IF(G45>0,G45,""""),IF($C$3=""SAOS8"",IF(H45>0,H45,""""),IF(I45>0,I45,""""))),"""")",
+D45,"=IFERROR(IF($C$3=""SAOS10"",IF(G105>0,G105,""""),IF($C$3=""SAOS8"",H105,I105)),"""")",
+B46,"=IFERROR(IF($C$3=""SAOS10"",IF(G46>0,G46,""""),IF($C$3=""SAOS8"",IF(H46>0,H46,""""),IF(I46>0,I46,""""))),"""")",## REMOVE Generator Config (SAOS10)
+D46,"=IFERROR(IF($C$3=""SAOS10"",IF(G106>0,G106,""""),IF($C$3=""SAOS8"",H106,I106)),"""")",# Reflector (SAOS10) Test Statistics (only shows Tx-Pkts)
+B47,"=IFERROR(IF($C$3=""SAOS10"",IF(G47>0,G47,""""),IF($C$3=""SAOS8"",IF(H47>0,H47,""""),IF(I47>0,I47,""""))),"""")",# Be sure to gather final Statistics before delete!
+D47,"=IFERROR(IF($C$3=""SAOS10"",IF(G107>0,G107,""""),IF($C$3=""SAOS8"",H107,I107)),"""")",show sat test-instances test-instance evpl-example-v1337 statistics
+B48,"=IFERROR(IF($C$3=""SAOS10"",IF(G48>0,G48,""""),IF($C$3=""SAOS8"",IF(H48>0,H48,""""),IF(I48>0,I48,""""))),"""")",config
+D48,"=IFERROR(IF($C$3=""SAOS10"",IF(G108>0,G108,""""),IF($C$3=""SAOS8"",H108,I108)),"""")",
+B49,"=IFERROR(IF($C$3=""SAOS10"",IF(G49>0,G49,""""),IF($C$3=""SAOS8"",IF(H49>0,H49,""""),IF(I49>0,I49,""""))),"""")",sat sat-global admin-state disabled 
+D49,"=IFERROR(IF($C$3=""SAOS10"",IF(G109>0,G109,""""),IF($C$3=""SAOS8"",H109,I109)),"""")",# SSH to Generator Node (if IP populated in table)
+H49,"=CONCATENATE(""benchmark test disable name TestGen-"",C1,""-"",C2)",benchmark test disable name TestGen-evpl-example-v1337-1337
+I49,"=CONCATENATE(""benchmark test disable name TestGen-"",C1,""-"",C2)",benchmark test disable name TestGen-evpl-example-v1337-1337
+B50,"=IFERROR(IF($C$3=""SAOS10"",IF(G50>0,G50,""""),IF($C$3=""SAOS8"",IF(H50>0,H50,""""),IF(I50>0,I50,""""))),"""")",sat test-instance evpl-example-v1337 admin-state disabled
+D50,"=IFERROR(IF($C$3=""SAOS10"",IF(G110>0,G110,""""),IF($C$3=""SAOS8"",H110,I110)),"""")",ssh diag@192.0.2.1
+G50,"=_xlfn.CONCAT(""sat test-instance "",C1,"" admin-state disabled"")",sat test-instance evpl-example-v1337 admin-state disabled
+H50,"=CONCATENATE(""benchmark generator disable name Gen-"",C1)",benchmark generator disable name Gen-evpl-example-v1337
+I50,"=CONCATENATE(""benchmark generator disable name Gen-"",C1)",benchmark generator disable name Gen-evpl-example-v1337
+B51,"=IFERROR(IF($C$3=""SAOS10"",IF(G51>0,G51,""""),IF($C$3=""SAOS8"",IF(H51>0,H51,""""),IF(I51>0,I51,""""))),"""")",no sat test-instance evpl-example-v1337
+D51,"=IFERROR(IF($C$3=""SAOS10"",IF(G111>0,G111,""""),IF($C$3=""SAOS8"",H111,I111)),"""")",# SSH to Reflector Node (if IP populated in table)
+G51,"=_xlfn.CONCAT(""no sat test-instance "",C1)",no sat test-instance evpl-example-v1337
+H51,"=CONCATENATE(""benchmark test delete name TestGen-"",C1,""-"",C2)",benchmark test delete name TestGen-evpl-example-v1337-1337
+I51,"=CONCATENATE(""benchmark profile disable name prof-"",C1)",benchmark profile disable name prof-evpl-example-v1337
+B52,"=IFERROR(IF($C$3=""SAOS10"",IF(G52>0,G52,""""),IF($C$3=""SAOS8"",IF(H52>0,H52,""""),IF(I52>0,I52,""""))),"""")",sat entity sat_evpl-example-v1337 admin-state disabled
+D52,"=IFERROR(IF($C$3=""SAOS10"",IF(G112>0,G112,""""),IF($C$3=""SAOS8"",H112,I112)),"""")",ssh diag@192.0.2.2
+G52,"=_xlfn.CONCAT(""sat entity sat_"",C1,"" admin-state disabled"")",sat entity sat_evpl-example-v1337 admin-state disabled
+H52,"=CONCATENATE(""benchmark generator delete name Gen-"",C1,"" all-test-instances"")",benchmark generator delete name Gen-evpl-example-v1337 all-test-instances
+I52,"=CONCATENATE(""benchmark test delete name TestGen-"",C1,""-"",C2)",benchmark test delete name TestGen-evpl-example-v1337-1337
+B53,"=IFERROR(IF($C$3=""SAOS10"",IF(G53>0,G53,""""),IF($C$3=""SAOS8"",IF(H53>0,H53,""""),IF(I53>0,I53,""""))),"""")",no sat entity sat_evpl-example-v1337
+D53,"=IFERROR(IF($C$3=""SAOS10"",IF(G113>0,G113,""""),IF($C$3=""SAOS8"",H113,I113)),"""")",
+G53,"=_xlfn.CONCAT(""no sat entity sat_"",C1)",no sat entity sat_evpl-example-v1337
+H53,"=CONCATENATE(""benchmark delete name Gen-"",C1)",benchmark delete name Gen-evpl-example-v1337
+I53,"=CONCATENATE(""benchmark profile delete name prof-"",C1)",benchmark profile delete name prof-evpl-example-v1337
+B54,"=IFERROR(IF($C$3=""SAOS10"",IF(G54>0,G54,""""),IF($C$3=""SAOS8"",IF(H54>0,H54,""""),IF(I54>0,I54,""""))),"""")",no sat test-profile prof_evpl-example-v1337
+D54,"=IFERROR(IF($C$3=""SAOS10"",IF(G114>0,G114,""""),IF($C$3=""SAOS8"",H114,I114)),"""")",
+G54,"=_xlfn.CONCAT(""no sat test-profile prof_"",C1)",no sat test-profile prof_evpl-example-v1337
+H54,"=CONCATENATE(""benchmark profile delete name prof-"",C1)",benchmark profile delete name prof-evpl-example-v1337
+I54,"=CONCATENATE(""benchmark generator delete name Gen-"",C1,"" all-test-instances"")",benchmark generator delete name Gen-evpl-example-v1337 all-test-instances
+B55,"=IFERROR(IF($C$3=""SAOS10"",IF(G55>0,G55,""""),IF($C$3=""SAOS8"",IF(H55>0,H55,""""),IF(I55>0,I55,""""))),"""")","no sat kpi-profile ""CLI_no_loss_saos10"""
+I55,"=CONCATENATE(""benchmark delete name Gen-"",C1)",benchmark delete name Gen-evpl-example-v1337
+B56,"=IFERROR(IF($C$3=""SAOS10"",IF(G56>0,G56,""""),IF($C$3=""SAOS8"",IF(H56>0,H56,""""),IF(I56>0,I56,""""))),"""")",exit
+B57,"=IFERROR(IF($C$3=""SAOS10"",IF(G57>0,G57,""""),IF($C$3=""SAOS8"",IF(H57>0,H57,""""),IF(I57>0,I57,""""))),"""")",
+B58,"=IFERROR(IF($C$3=""SAOS10"",IF(G58>0,G58,""""),IF($C$3=""SAOS8"",IF(H58>0,H58,""""),IF(I58>0,I58,""""))),"""")",show run config | grep sat
+B59,"=IFERROR(IF($C$3=""SAOS10"",IF(G59>0,G59,""""),IF($C$3=""SAOS8"",IF(H59>0,H59,""""),IF(I59>0,I59,""""))),"""")",
+B60,"=IFERROR(IF($C$3=""SAOS10"",IF(G60>0,G60,""""),IF($C$3=""SAOS8"",IF(H60>0,H60,""""),IF(I60>0,I60,""""))),"""")",
+H63,"=CONCATENATE(""benchmark create reflector name Ref-"",C1,"" port "",C9)",benchmark create reflector name Ref-evpl-example-v1337 port 6
+I63,"=CONCATENATE(""benchmark create reflector name Ref-"",C1,"" port "",C9)",benchmark create reflector name Ref-evpl-example-v1337 port 6
+H64,"=CONCATENATE(""benchmark reflector set name Ref-"",C1,"" mode "",IF(C10=""vid-out-of-service"",""evc-out-of-service"",C10),IF(C16=""Yes"","" vendor-type other mac-validation off"",""""))",benchmark reflector set name Ref-evpl-example-v1337 mode in-service
+I64,"=CONCATENATE(""benchmark reflector set name Ref-"",C1,"" mode "",IF(C10=""evc-out-of-service"",""vid-out-of-service"",C10),IF(C16=""Yes"","" vendor-type other mac-validation off"",""""))",benchmark reflector set name Ref-evpl-example-v1337 mode in-service
+G65,"=_xlfn.CONCAT(""sat entity sat_"",C1,"" port "",C9,"" role reflector reflection-level l2-to-l4 assoc-gen-vendor-type "",IF(C16=""No"",""ciena"",""other""),"" reflector-mac-validation "",IF(C16=""No"",""true"",""false""),"" mode "",C10,"" admin-state enabled"")",sat entity sat_evpl-example-v1337 port 6 role reflector reflection-level l2-to-l4 assoc-gen-vendor-type ciena reflector-mac-validation true mode in-service admin-state enabled
+H65,"=CONCATENATE(""benchmark test create name TestRef-"",C1,""-"",C2,"" sub-port "",C8,IF(C2=0,"""",_xlfn.CONCAT("" vtag-stack "",C2)))",benchmark test create name TestRef-evpl-example-v1337-1337 sub-port 6_evpl-example-v1337_1 vtag-stack 1337
+I65,"=CONCATENATE(""benchmark test create name TestRef-"",C1,""-"",C2,IF(C2=0,"" vlan-untagged-data"",_xlfn.CONCAT("" vtag-stack "",C2)))",benchmark test create name TestRef-evpl-example-v1337-1337 vtag-stack 1337
+G66,"=_xlfn.CONCAT(""sat test-instance "",C1,"" flow-point-id "",C8,"" "",IF(C2=0,""untagged true "",""""),""admin-state enabled"")",sat test-instance evpl-example-v1337 flow-point-id 6_evpl-example-v1337_1 admin-state enabled
+H67,"=CONCATENATE(""benchmark reflector enable name Ref-"",C1)",benchmark reflector enable name Ref-evpl-example-v1337
+I67,"=CONCATENATE(""benchmark reflector enable name Ref-"",C1)",benchmark reflector enable name Ref-evpl-example-v1337
+H68,"=CONCATENATE(""benchmark test enable name TestRef-"",C1,""-"",C2)",benchmark test enable name TestRef-evpl-example-v1337-1337
+I68,"=CONCATENATE(""benchmark test enable name TestRef-"",C1,""-"",C2)",benchmark test enable name TestRef-evpl-example-v1337-1337
+H72,"=CONCATENATE(""benchmark test disable name TestRef-"",C1,""-"",C2)",benchmark test disable name TestRef-evpl-example-v1337-1337
+I72,"=CONCATENATE(""benchmark test disable name TestRef-"",C1,""-"",C2)",benchmark test disable name TestRef-evpl-example-v1337-1337
+G73,"=_xlfn.CONCAT(""sat test-instance "",C1,"" admin-state disabled"")",sat test-instance evpl-example-v1337 admin-state disabled
+H73,"=CONCATENATE(""benchmark reflector disable name Ref-"",C1)",benchmark reflector disable name Ref-evpl-example-v1337
+I73,"=CONCATENATE(""benchmark reflector disable name Ref-"",C1)",benchmark reflector disable name Ref-evpl-example-v1337
+G74,"=_xlfn.CONCAT(""no sat test-instance "",C1)",no sat test-instance evpl-example-v1337
+H74,"=CONCATENATE(""benchmark test delete name TestRef-"",C1,""-"",C2)",benchmark test delete name TestRef-evpl-example-v1337-1337
+I74,"=CONCATENATE(""benchmark test delete name TestRef-"",C1,""-"",C2)",benchmark test delete name TestRef-evpl-example-v1337-1337
+G75,"=_xlfn.CONCAT(""sat entity sat_"",C1,"" admin-state disabled"")",sat entity sat_evpl-example-v1337 admin-state disabled
+H75,"=CONCATENATE(""benchmark reflector delete name Ref-"",C1,"" all-test-instances"")",benchmark reflector delete name Ref-evpl-example-v1337 all-test-instances
+I75,"=CONCATENATE(""benchmark reflector delete name Ref-"",C1,"" all-test-instances"")",benchmark reflector delete name Ref-evpl-example-v1337 all-test-instances
+G76,"=_xlfn.CONCAT(""no sat entity sat_"",C1)",no sat entity sat_evpl-example-v1337
+H76,"=CONCATENATE(""benchmark delete name Ref-"",C1)",benchmark delete name Ref-evpl-example-v1337
+I76,"=CONCATENATE(""benchmark delete name Ref-"",C1)",benchmark delete name Ref-evpl-example-v1337
+G82,"=CONCATENATE(""sat ping test-instances test-instance "",C1)",sat ping test-instances test-instance evpl-example-v1337
+H82,"=CONCATENATE(""benchmark test trigger name TestGen-"",C1,""-"",C2,"" connectivity-test"")",benchmark test trigger name TestGen-evpl-example-v1337-1337 connectivity-test
+I82,"=CONCATENATE(""benchmark test trigger name TestGen-"",C1,""-"",C2,"" connectivity-test"")",benchmark test trigger name TestGen-evpl-example-v1337-1337 connectivity-test
+G84,"=CONCATENATE(""sat start test-instances test-instance "",C1)",sat start test-instances test-instance evpl-example-v1337
+H84,"=CONCATENATE(""benchmark test start name TestGen-"",C1,""-"",C2)",benchmark test start name TestGen-evpl-example-v1337-1337
+I84,"=CONCATENATE(""benchmark test start name TestGen-"",C1,""-"",C2)",benchmark test start name TestGen-evpl-example-v1337-1337
+G86,"=CONCATENATE(""show sat test-instances test-instance "",C1,"" status"")",show sat test-instances test-instance evpl-example-v1337 status
+H86,"=CONCATENATE(""benchmark test show name TestGen-"",C1,""-"",C2,"" status"")",benchmark test show name TestGen-evpl-example-v1337-1337 status
+I86,"=CONCATENATE(""benchmark test show name TestGen-"",C1,""-"",C2,"" status"")",benchmark test show name TestGen-evpl-example-v1337-1337 status
+G88,"=CONCATENATE(""show sat test-instances test-instance "",C1,"" statistics"")",show sat test-instances test-instance evpl-example-v1337 statistics
+H88,"=CONCATENATE(""benchmark test show name TestGen-"",C1,""-"",C2,"" statistics"")",benchmark test show name TestGen-evpl-example-v1337-1337 statistics
+I88,"=CONCATENATE(""benchmark test show name TestGen-"",C1,""-"",C2,"" statistics"")",benchmark test show name TestGen-evpl-example-v1337-1337 statistics
+G91,"=CONCATENATE(""sat stop test-instances test-instance "",C1)",sat stop test-instances test-instance evpl-example-v1337
+H91,"=CONCATENATE(""benchmark test stop name TestGen-"",C1,""-"",C2)",benchmark test stop name TestGen-evpl-example-v1337-1337
+I91,"=CONCATENATE(""benchmark test stop name TestGen-"",C1,""-"",C2)",benchmark test stop name TestGen-evpl-example-v1337-1337
+G93,"=_xlfn.CONCAT(""clear sat test-instances test-instance "",C1,"" statistics"")",clear sat test-instances test-instance evpl-example-v1337 statistics
+H93,"=CONCATENATE(""benchmark test clear name TestGen-"",C1,""-"",C2,"" statistics"")",benchmark test clear name TestGen-evpl-example-v1337-1337 statistics
+I93,"=CONCATENATE(""benchmark test clear name TestGen-"",C1,""-"",C2,"" statistics"")",benchmark test clear name TestGen-evpl-example-v1337-1337 statistics
+H96,"=_xlfn.CONCAT(""benchmark reflector show name Ref-"",C1,"" statistics"")",benchmark reflector show name Ref-evpl-example-v1337 statistics
+I96,"=_xlfn.CONCAT(""benchmark reflector show name Ref-"",C1,"" statistics"")",benchmark reflector show name Ref-evpl-example-v1337 statistics
+G99,"=_xlfn.CONCAT(""show flow-points flow-point "",C4,"" statistics"")",show flow-points flow-point 6_evpl-example-v1337_1 statistics
+H99,"=_xlfn.CONCAT(""ssh su@"",C17)",ssh su@192.0.2.1
+I99,"=_xlfn.CONCAT(""ssh su@"",C17)",ssh su@192.0.2.1
+G100,"=_xlfn.CONCAT(""show ettps ettp "",C9,"" statisitics"")",show ettps ettp 6 statisitics
+G101,"=_xlfn.CONCAT(""show ettps ettp "",C9,"" throughput sample-count 1 sample-interval 10 scale kilo"")",show ettps ettp 6 throughput sample-count 1 sample-interval 10 scale kilo
+H101,"=_xlfn.CONCAT(""ssh su@"",C18)",ssh su@192.0.2.2
+I101,"=_xlfn.CONCAT(""ssh su@"",C18)",ssh su@192.0.2.2
+G102,"=_xlfn.CONCAT(""show flow-points flow-point "",C8,"" statistics"")",show flow-points flow-point 6_evpl-example-v1337_1 statistics
+G103,"=_xlfn.CONCAT(""show ettps ettp "",C5,"" statisitics"")",show ettps ettp 6 statisitics
+G104,"=_xlfn.CONCAT(""show ettps ettp "",C5,"" throughput sample-count 1 sample-interval 10 scale kilo"")",show ettps ettp 6 throughput sample-count 1 sample-interval 10 scale kilo
+G107,"=CONCATENATE(""show sat test-instances test-instance "",C1,"" statistics"")",show sat test-instances test-instance evpl-example-v1337 statistics
+G110,"=_xlfn.CONCAT(""ssh diag@"",C17)",ssh diag@192.0.2.1
+G112,"=_xlfn.CONCAT(""ssh diag@"",C18)",ssh diag@192.0.2.2

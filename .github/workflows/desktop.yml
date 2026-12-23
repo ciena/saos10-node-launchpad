@@ -1,0 +1,206 @@
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      release_tag:
+        required: true
+        type: string
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: x64
+          - os: macos-15
+            arch: arm64
+          - os: windows-latest
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            experiments/snl-desktop/package-lock.json
+      - name: Verify native runner architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: node -e 'if (process.arch !== process.env.EXPECTED_ARCH) throw new Error(`Expected ${process.env.EXPECTED_ARCH}, received ${process.arch}`)'
+      - name: Install all dependencies before typechecking
+        run: |
+          npm ci
+          npm ci --prefix experiments/snl-desktop
+      - name: Typechecks and MultiCFG SSH tests
+        run: |
+          npm run typecheck
+          npm run typecheck --prefix experiments/snl-desktop
+          cd experiments/snl-desktop
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # The host-key and inventory tests rely on POSIX file modes.
+            node --test windows-acl.test.js multicfg-read.test.js
+          else
+            npm test
+          fi
+          npm run test:build-dependencies
+          npm audit --audit-level=high
+          npm audit --audit-level=high --prefix ../..
+      - name: Build native application
+        working-directory: experiments/snl-desktop
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npm run package:linux
+            app="$(find "$PWD/release" -type f -name snl-desktop -print)"
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            npm run package:win
+            app="$(find "$PWD/release" -type f -path '*/win-unpacked/Ciena SAOS Node Launchpad.exe' -print)"
+            portable="$(find "$PWD/release" -type f -name 'Ciena-SAOS-Node-Launchpad-*-win-x64-portable.exe' -print)"
+            test -f "$portable"
+            (cd "$(dirname "$portable")" && sha256sum -c "$(basename "$portable").sha256")
+            printf 'SNL_TEST_PORTABLE=%s\n' "$(cygpath -w "$portable")" >> "$GITHUB_ENV"
+          else
+            npm run package:mac
+            app="$(find "$PWD/release" -type f -path '*/Ciena SAOS Node Launchpad.app/Contents/MacOS/Ciena SAOS Node Launchpad' -print)"
+          fi
+          test -x "$app"
+          if [[ "$RUNNER_OS" == Windows ]]; then app="$(cygpath -w "$app")"; fi
+          printf 'SNL_TEST_EXECUTABLE=%s\n' "$app" >> "$GITHUB_ENV"
+      - name: Check shipped install files and Linux sandbox steps
+        working-directory: experiments/snl-desktop
+        timeout-minutes: 5
+        run: |
+          test -f "$(find "$PWD/release" -type f -name 'Install Instructions.txt' -print -quit)"
+          if [[ "$RUNNER_OS" != Linux ]]; then exit 0; fi
+          archive="$(find "$PWD/release" -type f -name 'Ciena-SAOS-Node-Launchpad-*-linux-*.tar.gz' -print -quit)"
+          tar -tzf "$archive" > "$RUNNER_TEMP/snli-archive.txt"
+          grep -qx 'Install Instructions.txt' "$RUNNER_TEMP/snli-archive.txt"
+          # Follow Install Instructions.txt from the shipped archive, with the normal sandbox.
+          dir="$RUNNER_TEMP/snli-install-check"
+          rm -rf "$dir" && mkdir -p "$dir" && tar -xzf "$archive" -C "$dir"
+          echo "kernel.apparmor_restrict_unprivileged_userns=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo unset)"
+          launch() {
+            local code=0
+            rm -rf "$dir/home" && mkdir -p "$dir/home"
+            HOME="$dir/home" XDG_CONFIG_HOME="$dir/home/.config" \
+              timeout 20 xvfb-run -a "$dir/linux-unpacked/snl-desktop" > "$dir/launch.log" 2>&1 || code=$?
+            sleep 1
+            stat -c '%U:%G %a %n' "$dir/linux-unpacked/chrome-sandbox"
+            grep -i 'sandbox' "$dir/launch.log" | head -5 || true
+            echo "launch exited $code (124 = still running after 20s)"
+            return $code
+          }
+          launch && code=0 || code=$?
+          if [[ $code == 124 ]]; then
+            echo "::notice::Unmodified archive launched with the sandbox on this runner."
+          else
+            echo "::notice::Unmodified archive did not launch with the sandbox (exit $code); applying the chrome-sandbox fix."
+          fi
+          sudo chown root:root "$dir/linux-unpacked/chrome-sandbox"
+          sudo chmod 4755 "$dir/linux-unpacked/chrome-sandbox"
+          launch && code=0 || code=$?
+          if [[ $code != 124 ]]; then
+            cat "$dir/launch.log"
+            echo "::error::The documented chrome-sandbox fix did not let the app launch with the sandbox."
+            exit 1
+          fi
+          sudo rm -rf "$dir"
+      - name: Desktop smoke tests
+        working-directory: experiments/snl-desktop
+        timeout-minutes: 15
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            # Runner-only checks; this does not certify sandboxed installation.
+            xvfb-run -a ./node_modules/.bin/electron --no-sandbox smoke.cjs
+            xvfb-run -a ./node_modules/.bin/electron --no-sandbox smoke.cjs --test-legacy-profile
+            xvfb-run -a ./node_modules/.bin/electron --no-sandbox smoke.cjs --test-renderer-crash
+            xvfb-run -a npm run test:packaged -- "$SNL_TEST_EXECUTABLE" --no-sandbox
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            # Bound each check and report leftover processes, which would
+            # otherwise hold the step open until the job timeout.
+            bounded() {
+              local start=$SECONDS code=0
+              timeout -k 10 240 "$@" || code=$?
+              echo "$* exited $code after $((SECONDS - start))s"
+              if [[ $code != 0 ]]; then
+                powershell -NoProfile -Command 'Get-CimInstance Win32_Process | Where-Object { $_.Name -match "electron|SNL|node" } | Format-List ProcessId,ParentProcessId,Name,CommandLine'
+              fi
+              return $code
+            }
+            bounded ./node_modules/.bin/electron smoke.cjs
+            bounded ./node_modules/.bin/electron smoke.cjs --test-legacy-profile
+            bounded ./node_modules/.bin/electron smoke.cjs --test-renderer-crash
+            bounded npm run test:packaged -- "$SNL_TEST_EXECUTABLE"
+            # The portable wrapper does not pass DevTools pipes through to the app.
+            bounded npm run test:packaged -- "$SNL_TEST_PORTABLE" --devtools-port
+          else
+            ./node_modules/.bin/electron smoke.cjs
+            ./node_modules/.bin/electron smoke.cjs --test-legacy-profile
+            ./node_modules/.bin/electron smoke.cjs --test-renderer-crash
+            npm run test:packaged -- "$SNL_TEST_EXECUTABLE"
+          fi
+      - name: Archive macOS app and checksum bundles
+        working-directory: experiments/snl-desktop
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            appdir="$(find "$PWD/release" -type d -name 'Ciena SAOS Node Launchpad.app' -print)"
+            version="$(node -p "require('./package.json').version")"
+            ditto -c -k --sequesterRsrc --keepParent "$appdir" "$PWD/release/Ciena-SAOS-Node-Launchpad-$version-mac-$(uname -m).zip"
+            shasum -a 256 "$PWD"/release/*.zip > "$PWD/release/macos-checksums.txt"
+          fi
+      - name: Upload unsigned artifacts
+        if: github.event_name != 'pull_request' || github.event.repository.private
+        uses: actions/upload-artifact@v7
+        with:
+          name: snl-desktop-${{ runner.os }}-${{ runner.arch }}-${{ inputs.commit || github.sha }}
+          retention-days: 14
+          path: |
+            experiments/snl-desktop/release/**/*.tar.gz
+            experiments/snl-desktop/release/**/*.sha256
+            experiments/snl-desktop/release/**/*.dmg
+            experiments/snl-desktop/release/**/*-portable.exe
+            experiments/snl-desktop/release/*.zip
+            experiments/snl-desktop/release/macos-checksums.txt
+            experiments/snl-desktop/release/**/Install Instructions.txt
+          if-no-files-found: error
+
+  publish:
+    if: inputs.release_tag != ''
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: snl-desktop-*-${{ inputs.commit }}
+          path: desktop-artifacts
+      - name: Verify and publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_COMMIT: ${{ inputs.commit }}
+        run: bash bin/publish-desktop-release.sh "$RELEASE_TAG" "$RELEASE_COMMIT" desktop-artifacts

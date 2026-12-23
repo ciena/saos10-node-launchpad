@@ -4,7 +4,7 @@ Common day-one configs (NTP, licensing, SNMP, global profiles). Edit the &lt;PLA
 
 ## Going into "config" mode and exiting
 
-Select this with any other section to start the download with `config` and finish with `exit`. Selected alone, this mode-navigation example is exported as comments.
+Combined configurations start with `config` and finish with `exit`.
 
 ```text
 config
@@ -48,14 +48,19 @@ system set clock 2027-01-15T22:25:01Z
 license-management-config license-server-config <ACTIVE-LICENSE-SERVER-IP-ADDRESS> backup false
 license-management-config license-server-config <BACKUP-LICENSE-SERVER-IP-ADDRESS> backup true primary-server <ACTIVE-LICENSE-SERVER-IP-ADDRESS>
 license-management-config license-client-config server-enable enabled
+```
+
+... "Real" Server-granted Licenses are SOFT-ENFORCED: If you lose connectivity to the License Server for a few weeks, the features WILL CONTINUE WORKING... The node will just nag you with an alarm.
+
+## Trial License Activation
+
+```cli
 # Built-in Trial License might be needed during initial turnup to enable routing/switching through node (by default, traffic to/from the node is allowed, but NOT transit traffic).
 # Note: Time (NTP or Manual) MUST be configured before enabling licensing.
 license activate built-in-trial-license
 ```
 
 ... Trial Licenses are HARD-ENFORCED: If they don't get a real license (via license server or locally installed) in time before 90-day trial expires, then those features are HARD-ENFORCED and will STOP WORKING (and you can't re-enable the trial license UNLESS your RTFD the node ("`system reset factory-defaults`") the node.
-
-... "Real" Server-granted Licenses are SOFT-ENFORCED: If you lose connectivity to the License Server for a few weeks, the features WILL CONTINUE WORKING... The node will just nag you with an alarm.
 
 ... If SAOS10 gives you the error "Failed to find built-in short-term license", then remove any existing license server configs and try again, but note: Trial License doesn't work if node was already licensed by a valid LS.
 
@@ -76,7 +81,7 @@ snmp vacm view ISP1-View include iso
 snmp vacm view ISP1-View exclude snmpResearch
 snmp vacm group ISP1-GroupV2C member ISP1-Public security-model v2c
 snmp vacm group ISP1-GroupV2C access "" v2c no-auth-no-priv context-match exact read-view ISP1-View notify-view ISP1-View
-snmp community <COMMUNITY-NAME> text-name <COMMUNITY-STRING> security-name <SECURITY-NAME>
+snmp community ISP1-Community text-name public security-name ISP1-Public
 snmp target-params ISP1-TargetParams v2c security-name ISP1-Public
 snmp target-params Alarming1 v2c security-name private
 snmp target AlarmingTarget1 target-params Alarming1 udp ip <SNMP-TRAP-MONITOR-IP> udp prefix-length 32
@@ -160,7 +165,7 @@ meter-profiles meter-profile BP_PROFILE_10 cir 1000000 eir 9000000 cbs 1280 ebs 
 ## Create a new diag-privs user
 
 ```cli
-system aaa authentication users user su config role SYSTEM_ROLE_DIAG username su password <PASSWORD>
+system aaa authentication users user su config role SYSTEM_ROLE_DIAG username su password <NEW-STRONG-PASSWORD>
 nacm groups group admin user-name su
 ```
 
@@ -190,7 +195,7 @@ frame-to-cos-maps frame-to-cos-map fixed_40 map-entry pcp7 pcp 7 dei enabled cos
 
 ```cli
 auto-backup config feature "show-running-config" admin-state enabled prefix "cfgPE-A-" idle-time-interval 600 local-copy-count 4
-auto-backup config feature "show-running-config" remote-server "<BACKUP-SERVER>" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
+auto-backup config feature "show-running-config" remote-server "ServerTB1" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
 # "`idle-time-interval`" --> Specifies the time interval for which the system is idle after a configuration change on the system. At every configuration change, the system starts a countdown timer according to the value of this parameter. When this timer reaches zero, the system uploads the current running configuration file to the specified remote server.
 ```
 
@@ -269,6 +274,7 @@ logical-ports logical-port 2/2.1 mtu 9800
 ## SSH Session Inactivity Timer
 
 ```cli
+# Default SSH timeout is set to "0" (none).
 system ssh-server config timeout 600
 ```
 

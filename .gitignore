@@ -6,6 +6,8 @@ reports/
 /diag-shell-tips.md
 __pycache__/
 .devport
+/labs/
+# Source workbook is distributed separately; its exports live in reference/xlsx-export/
 *.xlsx
 # Report drafts (md + docx) stay local
 *-v[0-9]*.md

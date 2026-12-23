@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, configText, DEVICE_392X, DEVICE_OTHER } from './l2evc.js';
+import { configText, DEVICE_392X, DEVICE_OTHER } from './l2evc.js';
+import { generate } from './legacy-fixtures.js';
 
 const byId = (out, id) => out.config.find(l => l.id === id)?.text ?? out.cfm.config.find(l => l.id === id)?.text;
 
-test('legacy compatibility flag is ignored', () => {
+test('legacy workbook compatibility flag is ignored', () => {
   const normal = generate();
   const legacy = generate({ compat: true });
   assert.deepEqual(legacy, normal);
@@ -98,6 +99,45 @@ test('LAG ports use the LAG name for logical port and FP name', () => {
   assert.equal(out.cfm.fpName, 'fpLAG7_test1');
 });
 
+test('colliding generated flow-point names block configuration', () => {
+  for (const input of [
+    { right: { port: '1' } },
+    { left: { port: '1/1' }, right: { port: 'LAG', lagName: '1_1' } },
+  ]) {
+    const out = generate(input);
+    assert.ok(out.warnings.some(w => w.level === 'error' && w.field === 'right.port' &&
+      w.msg.includes('same flow-point name')));
+  }
+  assert.ok(!generate({ right: { port: '2' } }).warnings.some(w => w.field === 'right.port'));
+});
+
+test('management-reserved forwarding-domain and logical-port names are rejected', () => {
+  for (const serviceName of ['remote-fd', 'REMOTE-FD']) {
+    assert.ok(generate({ serviceName }).warnings.some(w => w.level === 'error' && w.field === 'serviceName' && /management/.test(w.msg)));
+  }
+  for (const [side, name] of [['left', 'remote'], ['right', 'MGMTBR0']]) {
+    const out = generate({ [side]: { port: 'LAG', lagName: name } });
+    assert.ok(out.warnings.some(w => w.level === 'error' && w.field === `${side}.port` && /management/.test(w.msg)));
+  }
+  assert.ok(!generate({ serviceName: 'remote-fd-test' }).warnings.some(w => w.level === 'error' && w.field === 'serviceName'));
+});
+
+test('FD or ingress-transform VLAN must be an in-range whole VLAN ID when used', () => {
+  for (const vlan of ['', '0', '4095', '83.5', '83\n', '83\nexit']) {
+    for (const input of [
+      { device: DEVICE_392X, fdSvlan: vlan },
+      { device: DEVICE_OTHER, fdSvlan: vlan, left: { ingressOp: 'push-vid' } },
+      { device: DEVICE_OTHER, fdSvlan: vlan, right: { ingressOp: 'stamp-vid-value' } },
+    ]) {
+      assert.ok(generate(input).warnings.some(w => w.level === 'error' && w.field === 'fdSvlan'), JSON.stringify(input));
+    }
+  }
+  for (const vlan of ['1', '4094']) {
+    assert.ok(!generate({ device: DEVICE_392X, fdSvlan: vlan }).warnings.some(w => w.field === 'fdSvlan'));
+  }
+  assert.ok(!generate({ device: DEVICE_OTHER, fdSvlan: 'unused' }).warnings.some(w => w.field === 'fdSvlan'));
+});
+
 test('EPL untagged/all-tags classifiers and L2CP profile', () => {
   const s = { untagged: true, allTags: true, l2cp: true };
   const out = generate({ left: s, right: s });
@@ -117,6 +157,9 @@ test('extras: meter, fixed CoS map-policy, PFG', () => {
   assert.match(byId(out, 'C19'), / pfg-profile default-pfg-profile$/);
   assert.equal(out.fixedCos.left.lines.length, 17);
   assert.equal(out.fixedCos.left.lines[0], 'frame-to-cos-maps frame-to-cos-map fixed_24 non-conforming-cos 24 non-conforming-color green');
+  const entries = out.fixedCos.left.lines.slice(1).map(text => /map-entry (\S+)/.exec(text)[1]);
+  assert.equal(new Set(entries).size, 16);
+  assert.match(out.fixedCos.left.lines[9], /map-entry pcp0-dei pcp 0 dei enabled cos 24 color yellow$/);
 });
 
 test('map policy input is honoured', () => {
@@ -128,6 +171,27 @@ test('392x fixed CoS goes on the logical port', () => {
   const out = generate({ device: DEVICE_392X, left: { fixedCos: '5' } });
   assert.equal(byId(out, 'C12'), 'logical-ports logical-port 1 fixed-cos 40 fixed-color green');
   assert.equal(out.fixedCos.left.used, false);
+});
+
+test('392x rejects conflicting or undocumented logical-port CoS selections', () => {
+  const conflict = generate({ device: DEVICE_392X, left: { fixedCos: '5', frameToCos: 'map1' } });
+  assert.ok(conflict.warnings.some(w => w.level === 'error' && w.field === 'left.fixedCos'));
+  const policy = generate({ device: DEVICE_392X, right: { mapPolicy: 'inner-tag' } });
+  assert.ok(policy.warnings.some(w => w.level === 'error' && w.field === 'right.mapPolicy'));
+});
+
+test('3984 fixed CoS profiles are generated for ENNI and disabled custom maps', () => {
+  const enni = generate({ right: { role: 'ENNI', fixedCos: '3' } });
+  assert.equal(enni.fixedCos.right.used, true);
+  assert.match(enni.fixedCos.right.lines[0], /frame-to-cos-map fixed_24/);
+  const shared = generate({ left: { role: 'ENNI', fixedCos: '3' }, right: { fixedCos: '3' } });
+  assert.equal(shared.fixedCos.left.used, true);
+  assert.equal(shared.fixedCos.right.used, false);
+  const disabledMap = generate({ left: { fixedCos: '2', frameToCos: '(disabled)' } });
+  assert.equal(disabledMap.fixedCos.left.used, true);
+  assert.match(disabledMap.fixedCos.left.lines[0], /frame-to-cos-map fixed_16/);
+  const conflict = generate({ left: { fixedCos: '2', frameToCos: 'custom' } });
+  assert.ok(conflict.warnings.some(w => w.level === 'error' && w.field === 'left.fixedCos'));
 });
 
 test('custom logical-port MTUs are emitted and validated only when enabled', () => {
@@ -161,7 +225,14 @@ test('CFM priorities and acceleration follow input settings', () => {
 
 test('3.33ms message-period is generated', () => {
   const cfm = { dmmInterval: '3.33ms' };
-  assert.match(byId(generate({ cfm }), 'C111'), /message-period 3\.33 /);
+  const out = generate({ cfm });
+  assert.match(byId(out, 'C111'), /message-period 3\.33 /);
+  assert.ok(out.warnings.some(w => w.field === 'cfm.dmmInterval' && w.msg.includes('rejected by a 3984')));
+  const xgs = generate({ device: DEVICE_392X, cfm });
+  assert.match(byId(xgs, 'C111'), /message-period 3\.33 /);
+  assert.ok(xgs.warnings.some(w => w.field === 'cfm.dmmInterval' && w.msg.includes('392x and other platform behavior are unverified')));
+  assert.ok(!generate({ cfm: { ...cfm, dmmMessagePeriod: '1000' } }).warnings.some(w => w.msg.includes('rejected by a 3984')));
+  assert.ok(!generate({ cfm: { ...cfm, dmm: false } }).warnings.some(w => w.msg.includes('rejected by a 3984')));
 });
 
 test('disabled fixed CoS produces no profile', () => {
@@ -190,24 +261,30 @@ test('ELINE uses vpws and no MAC table', () => {
   assert.equal(out.diagram.P2, 'FD Type : VPWS');
 });
 
-test('nuke removes the right classifier only when VLANs differ', () => {
-  assert.equal(generate().nuke.filter(l => l.includes('classifier')).length, 1);
-  assert.equal(generate({ right: { role: 'ENNI', vlan: '9' } }).nuke.filter(l => l.includes('classifier')).length, 2);
+test('removal includes each classifier once after the forwarding domain', () => {
+  for (const input of [
+    {},
+    { right: { role: 'ENNI', vlan: '9' } },
+    { left: { untagged: true }, right: { role: 'ENNI', vlan: '83' } },
+    { left: { allTags: true, l2cp: true }, right: { allTags: true, l2cp: true } },
+  ]) {
+    const out = generate(input);
+    const names = [...new Set([...out.vars.left.classifiers, ...out.vars.right.classifiers])];
+    assert.deepEqual(out.nuke.slice(-names.length), names.map(name => `no classifiers classifier ${name}`));
+    assert.ok(out.nuke.includes(`no fps fp ${out.vars.left.fp}`));
+    assert.ok(out.nuke.includes(`no fps fp ${out.vars.right.fp}`));
+    assert.ok(out.nuke.includes(`no fds fd ${out.vars.fd}`));
+  }
 });
 
-test('nuke removes generated untagged, AllTags and L2CP classifiers rather than unused VLANs', () => {
-  const untagged = generate({ left: { untagged: true }, right: { role: 'ENNI', vlan: '83' } });
-  assert.ok(untagged.nuke.includes('no classifiers classifier CLASSIFIER_4096'));
-  assert.ok(untagged.nuke.includes('no classifiers classifier CLASSIFIER_83'));
-  assert.ok(!untagged.nuke.includes('no classifiers classifier CLASSIFIER_101'));
-  const allTags = generate({
-    left: { allTags: true, l2cp: true },
-    right: { allTags: true, l2cp: true },
-  });
-  assert.deepEqual(allTags.nuke.filter(line => line.startsWith('no classifiers')), [
-    'no classifiers classifier CLASSIFIER_4097',
-    'no classifiers classifier CLASSIFIER_L2cp',
+test('removal includes the selected CFM association only when CFM is enabled', () => {
+  const enabled = generate({ serviceName: 'service-test', cfm: { enabled: true, md: 'md3' } });
+  assert.deepEqual(enabled.nuke.slice(0, 4), [
+    `no maintenance-d ${enabled.input.cfm.md} maintenance-a ${enabled.cfm.ma}`,
+    `no fps fp ${enabled.vars.right.fp}`, `no fps fp ${enabled.vars.left.fp}`, 'no fds fd service-test',
   ]);
+  const disabled = generate({ cfm: { enabled: false } });
+  assert.ok(!disabled.nuke.some(text => text.startsWith('no maintenance-d ')));
 });
 
 test('warnings', () => {
@@ -298,6 +375,15 @@ test('Removed MAC targets never emit CLI and legacy overrides require explicit m
   }
 });
 
+test('remote MEP ID is required only when measurements or a static remote use it', () => {
+  const cfm = { enabled: true, dmm: false, slm: false, remoteMep: '' };
+  assert.ok(!generate({ cfm }).warnings.some(w => w.level === 'error' && w.field === 'cfm.remoteMep'));
+  for (const active of [{ dmm: true }, { slm: true }, { staticRemoteMac: '02:00:00:00:00:09' }]) {
+    assert.ok(generate({ cfm: { ...cfm, ...active } }).warnings.some(w =>
+      w.level === 'error' && w.field === 'cfm.remoteMep'), JSON.stringify(active));
+  }
+});
+
 test('Very advanced MD, CCM and double-tag edits propagate without changing service binding', () => {
   const out = generate({ cfm: {
     mdId: 'provider', mdLevel: '4', mdWireName: 'provider-md', mdMhf: 'explicit',
@@ -385,7 +471,7 @@ test('Accelerated SLM omits inherited priority and rejected fixed frame-size and
   assert.match(byId(generate(), 'C112'), /priority 3/);
 });
 
-test('SOAM tag trail models tagged CFM through flow-point transforms', () => {
+test('SOAM tag trail follows the CAL lab characterization of tagged CFM through flow-point transforms', () => {
   const run = (device, cfm, right = {}) => generate({
     device, fdSvlan: 200, left: { role: 'UNI', vlan: 101 }, right: { role: 'ENNI', vlan: 200, ...right },
     cfm: { enabled: true, tagCount: 'single', ...cfm },
@@ -414,7 +500,7 @@ test('SOAM tag trail models tagged CFM through flow-point transforms', () => {
   assert.equal(run(DEVICE_OTHER, { enabled: false }).soam, null);
 });
 
-test('SOAM trail without a MEP l2-transform flags a peer classifier mismatch', () => {
+test('SOAM trail without a MEP l2-transform flags frames the peer classifier drops (CAL lab, 3984)', () => {
   const run = (cfm, right = {}) => generate({
     device: DEVICE_OTHER, fdSvlan: 200, left: { role: 'UNI', vlan: 101 }, right: { role: 'ENNI', vlan: 200, ...right },
     cfm: { enabled: true, tagCount: 'single', ...cfm },
@@ -430,10 +516,10 @@ test('SOAM trail without a MEP l2-transform flags a peer classifier mismatch', (
     assert.equal(o.soam.wire, 'untagged');
     assert.ok(miss(o));
   }
-  // Verify that measurement request and reply paths are checked in the generated guidance.
+  // Tagged Up MEP behind a far stamp: the stamp is applied, but DMR/SLR replies are lost.
   const up = run({ endpoint: 'Left', direction: 'Up', tagged: true }, STAMP);
   assert.equal(up.soam.wire, 'c200');
-  assert.ok(up.warnings.some(w => /Verify both request and reply paths for DMR\/SLR/.test(w.msg)));
+  assert.ok(up.warnings.some(w => /DMR\/SLR replies never reach the wire/.test(w.msg)));
   assert.ok(!miss(up));
 
   const xgs = generate({
@@ -441,9 +527,9 @@ test('SOAM trail without a MEP l2-transform flags a peer classifier mismatch', (
     left: { role: 'UNI', vlan: '101' }, right: { role: 'ENNI', vlan: '83' },
     cfm: { enabled: true, endpoint: 'Left', direction: 'Up', tagged: true },
   });
-  assert.ok(xgs.soam.notes.includes('up-stamp-review'));
-  assert.ok(!xgs.warnings.some(w => /Verify both request and reply paths/.test(w.msg)),
-    'Platform-specific measurement guidance should be scoped to the modeled platform');
+  assert.ok(xgs.soam.notes.includes('up-stamp-no-reply'));
+  assert.ok(!xgs.warnings.some(w => /confirmed on a 3984/.test(w.msg)),
+    '3984-only warning should not be shown for the 392x platform');
 });
 
 test('Tagged CFM on an Untagged-only endpoint is a config error', () => {

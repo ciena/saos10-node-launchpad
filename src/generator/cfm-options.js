@@ -1,3 +1,5 @@
+import { validAbsoluteMeasurementTime } from './measurement-time.ts';
+
 // SAOS 10.12: 323-1955-323 Advanced OAM guide; mef-cfm, ciena-cfm and ciena-soam-pm YANG.
 const integer = (key, label, command, value, min, max, hint = '') =>
   ({ key, label, command, value, min, max, hint: `${min}-${max}.${hint ? ` ${hint}` : ''}`, type: 'integer', options: undefined });
@@ -111,6 +113,7 @@ export const CFM_EXTRA_DEFAULTS = Object.fromEntries(CFM_EXTRA_FIELDS.map(f => [
 export const cfmOptionActive = (c, field) => {
   if (field.section === 'global' || field.section === 'md') return true;
   if (!c.enabled) return false;
+  if (field.key === 'staticRemoteAdmin') return Boolean(c.staticRemoteMac);
   if (field.section === 'dmm' || field.section === 'slm') {
     const p = field.section;
     if (!c[p]) return false;
@@ -142,7 +145,7 @@ export function validateCfmOptions(c) {
     else if (f.type === 'time') {
       const type = c[f.key.replace(/Time$/, 'Type')];
       if (type === 'relative' ? !/^\d+$/.test(str) || Number(value) > uint32
-        : !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(str) || Number.isNaN(Date.parse(str)))
+        : !validAbsoluteMeasurementTime(str))
         error(f.key, `${f.label}: enter centiseconds for relative time, or an ISO date/time with timezone for absolute time.`);
     } else if (str !== '') {
       if (f.type === 'mac' && !/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(str)) error(f.key, `${f.label}: enter xx:xx:xx:xx:xx:xx.`);

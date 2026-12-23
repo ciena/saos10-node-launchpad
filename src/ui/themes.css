@@ -1,0 +1,262 @@
+/*
+ * Optional visual themes, selected from the header Theme menu and stored as data-skin on <html>.
+ * Every rule is scoped to :root[data-skin="retro"] or :root[data-skin="lotr"], so the Modern
+ * theme (data-skin="modern") renders exactly as it did before themes existed.
+ * Fonts are system font stacks only, so the standalone HTML keeps working offline.
+ * The Reading font setting (OpenDyslexic) takes precedence over the theme fonts.
+ */
+
+/* ---------------------------------------------------------------- Retro (late-90s desktop) */
+:root[data-skin="retro"] {
+  --bg: #008080; --surface: #c0c0c0; --raised: #d4d0c8; --text: #000; --muted: #2f2f2f;
+  --border: #808080; --input: #fff; --input-advanced: #ffffe1;
+  --link: #0000cc; --hover: #d4d0c8; --accent-soft: #ffff9e; --shadow: none;
+  --ciena-red: #a0009f; --ciena-red-600: #70006f;
+  --retro-bevel-out: inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --retro-bevel-in: inset -1px -1px #fff, inset 1px 1px #404040, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --retro-title: linear-gradient(90deg, #000080, #1084d0);
+  --font-mono: "Courier New", Courier, "Lucida Console", monospace;
+}
+:root[data-skin="retro"]:not([data-font="opendyslexic"]) {
+  --font-sans: "Comic Sans MS", "Comic Sans", "Chalkboard SE", Chalkboard, "Comic Neue", "Segoe Print", cursive;
+}
+:root[data-skin="retro"]:not([data-font="opendyslexic"]) h1,
+:root[data-skin="retro"]:not([data-font="opendyslexic"]) h2,
+:root[data-skin="retro"]:not([data-font="opendyslexic"]) h3 { font-family: var(--font-sans); letter-spacing: 0; }
+:root[data-skin="retro"] body { background: repeating-conic-gradient(#1d3f7a 0 25%, #2a7f8f 0 50%) 0 0 / 32px 32px; }
+:root[data-skin="retro"] h1 { color: #800080; font-weight: 700; text-shadow: 2px 2px #ffffff80; }
+:root[data-skin="retro"] h2 { color: #a00000; font-weight: 700; }
+:root[data-skin="retro"] h3 { color: #000080; font-weight: 700; }
+
+/* Raised Windows-style surfaces. */
+:root[data-skin="retro"] .app-header,
+:root[data-skin="retro"] .app-navigation,
+:root[data-skin="retro"] .app-main,
+:root[data-skin="retro"] .panel,
+:root[data-skin="retro"] .tool-card,
+:root[data-skin="retro"] .overview-directory-item,
+:root[data-skin="retro"] .settings-dialog,
+:root[data-skin="retro"] .toast-message,
+:root[data-skin="retro"] .checkbox-dropdown-options {
+  background: #c0c0c0; color: #000; border: 0; border-radius: 0; box-shadow: var(--retro-bevel-out);
+}
+:root[data-skin="retro"] .app-header { position: relative; padding-top: 4px; padding-bottom: 4px; }
+:root[data-skin="retro"] .brand span { color: #000080; }
+:root[data-skin="retro"] .app-navigation { margin: 12px 0 12px 12px; padding: 18px 10px; }
+:root[data-skin="retro"] .app-main { margin: 12px; width: auto; padding-top: 22px; padding-bottom: 4px; }
+:root[data-skin="retro"] .app-navigation a { border-radius: 0; color: #000; }
+:root[data-skin="retro"] .app-navigation a:hover { background: #000080; color: #fff; }
+:root[data-skin="retro"] .app-navigation a[aria-current="page"] { background: #ffff00; color: #000; box-shadow: var(--retro-bevel-in); }
+:root[data-skin="retro"] .app-navigation a[aria-current="page"] svg { color: #a0009f; }
+:root[data-skin="retro"] .nav-group-label { color: #a00000; }
+:root[data-skin="retro"] .tool-card:hover { transform: none; box-shadow: var(--retro-bevel-out), 0 0 0 2px #000080; }
+:root[data-skin="retro"] .tool-icon, :root[data-skin="retro"] .badge { border-radius: 0; background: #fff; border-color: #808080; color: #000; }
+:root[data-skin="retro"] .overview-tasks .overview-missions .panel { border-top: 0; }
+:root[data-skin="retro"] .overview-expert .overview-header { border-left-color: #ff00ff; }
+:root[data-skin="retro"] .toast-message { border: 2px solid #000080; }
+
+/* Window title bars on cards. */
+:root[data-skin="retro"] .panel { padding: 18px; }
+:root[data-skin="retro"] .panel > .panel-heading:first-child {
+  position: relative; margin: -15px -15px 16px; padding: 5px 34px 6px 9px; background: var(--retro-title); color: #fff;
+}
+:root[data-skin="retro"] .panel > .panel-heading:first-child h2 { color: #fff; margin: 0; font-size: 0.875rem; text-shadow: none; }
+:root[data-skin="retro"] .panel > .panel-heading:first-child p { color: #e8eeff; margin-top: 2px; }
+:root[data-skin="retro"] .panel > .panel-heading:first-child code { color: #ffff9e; background: transparent; }
+:root[data-skin="retro"] .panel > .panel-heading-actions:first-child { padding-right: 9px; align-items: center; }
+:root[data-skin="retro"] .panel > .panel-heading:first-child:not(.panel-heading-actions)::after {
+  content: ""; position: absolute; top: 5px; right: 5px; width: 16px; height: 14px; background:
+    linear-gradient(45deg, transparent 44%, #000 44% 56%, transparent 56%) center / 8px 8px no-repeat,
+    linear-gradient(-45deg, transparent 44%, #000 44% 56%, transparent 56%) center / 8px 8px no-repeat, #c0c0c0;
+  box-shadow: var(--retro-bevel-out);
+}
+
+/* Buttons and controls. */
+:root[data-skin="retro"] .button,
+:root[data-skin="retro"] .icon-button,
+:root[data-skin="retro"] .code-copy,
+:root[data-skin="retro"] .prose .copy,
+:root[data-skin="retro"] .wizard-steps button,
+:root[data-skin="retro"] .segments button,
+:root[data-skin="retro"] .checkbox-dropdown-trigger {
+  border: 0; border-radius: 0; background-color: #c0c0c0; color: #000; box-shadow: var(--retro-bevel-out);
+}
+:root[data-skin="retro"] .button:hover, :root[data-skin="retro"] .icon-button:hover,
+:root[data-skin="retro"] .code-copy:hover { background-color: #d4d0c8; }
+:root[data-skin="retro"] .button:active, :root[data-skin="retro"] .icon-button:active,
+:root[data-skin="retro"] .code-copy:active, :root[data-skin="retro"] .segments button:active { box-shadow: var(--retro-bevel-in); }
+:root[data-skin="retro"] .button.primary { color: #fff; background: #a0009f; box-shadow: 0 0 0 1px #000, var(--retro-bevel-out); }
+:root[data-skin="retro"] .button.primary:hover { background: #70006f; }
+:root[data-skin="retro"] .button.evc-create { background: #14a05a; color: #000; }
+:root[data-skin="retro"] .button.evc-remove { background: #dc0000; color: #fff; }
+:root[data-skin="retro"] .button.evc-node-info { background: #ffb600; color: #000; }
+:root[data-skin="retro"] .github-project { color: #0000cc; }
+:root[data-skin="retro"] .code-copy { padding: 2px 6px; }
+:root[data-skin="retro"] .segments { border: 0; border-radius: 0; background: #c0c0c0; box-shadow: var(--retro-bevel-in); padding: 4px; gap: 3px; }
+:root[data-skin="retro"] .segments button { color: #000; }
+:root[data-skin="retro"] .segments button[aria-pressed="true"],
+:root[data-skin="retro"] .wizard-steps button[aria-current="step"] { background: #ffff00; color: #000; font-weight: 700; box-shadow: var(--retro-bevel-in); }
+
+/* Sunken white fields, code and tables. */
+:root[data-skin="retro"] .input-field input[type="text"], :root[data-skin="retro"] .input-field input[type="password"],
+:root[data-skin="retro"] .input-field input[type="number"], :root[data-skin="retro"] .input-field input:not([type]),
+:root[data-skin="retro"] .input-field select, :root[data-skin="retro"] .input-field textarea,
+:root[data-skin="retro"] .entry-form input, :root[data-skin="retro"] .entry-form select, :root[data-skin="retro"] .entry-form textarea,
+:root[data-skin="retro"] .settings-grid select, :root[data-skin="retro"] .config-review textarea,
+:root[data-skin="retro"] .multicfg textarea, :root[data-skin="retro"] .search-field,
+:root[data-skin="retro"] .code-block, :root[data-skin="retro"] .multicfg-table-wrap, :root[data-skin="retro"] .multicfg-drop {
+  border: 0; border-radius: 0; box-shadow: var(--retro-bevel-in);
+}
+:root[data-skin="retro"] .code-block { background: #fff; padding: 2px; }
+:root[data-skin="retro"] .code-heading { background: var(--retro-title); color: #fff; border-bottom: 0; }
+:root[data-skin="retro"] .code-line.is-highlighted { background: #ffff9e; }
+:root[data-skin="retro"] .multicfg-drop { background: #fff; }
+:root[data-skin="retro"] .multicfg-nodes li, :root[data-skin="retro"] .note, :root[data-skin="retro"] .empty-state,
+:root[data-skin="retro"] .issues > div, :root[data-skin="retro"] .validation-diagnostics li, :root[data-skin="retro"] .age-notice,
+:root[data-skin="retro"] .prose .login-section { border-radius: 0; }
+:root[data-skin="retro"] .multicfg-table th, :root[data-skin="retro"] .multicfg-head-row td { background: #c0c0c0; }
+
+/* Yellow Windows-style tabs. */
+:root[data-skin="retro"] .tab-list { gap: 2px; border-bottom: 2px solid #808080; }
+:root[data-skin="retro"] .tab-list button { padding: 6px 12px; color: #000; background: #c0c0c0; border: 0; box-shadow: inset 1px 1px #fff, inset -1px 0 #404040; }
+:root[data-skin="retro"] .tab-list button[aria-selected="true"] { background: #ffff00; font-weight: 700; }
+
+:root[data-skin="retro"] .prose a, :root[data-skin="retro"] .text-action { color: #0000cc; text-decoration: underline; }
+:root[data-skin="retro"] .prose h2, :root[data-skin="retro"] .app-footer { border-top: 2px groove #fff; }
+
+/* Late-90s home-page banner. */
+:root[data-skin="retro"] .retro-banner {
+  margin: 0 0 22px; padding: 14px 18px; background: #000; border: 3px dashed #00ff00; text-align: center;
+  font-family: var(--font-sans); line-height: 1.35;
+}
+:root[data-skin="retro"] .retro-banner-title {
+  margin: 0; color: #ff00ff; font-size: clamp(1.35rem, 3vw, 2.3rem); font-weight: 700;
+  text-shadow: 0 0 6px #ff00ff, 0 0 14px #ff66ff;
+}
+:root[data-skin="retro"] .retro-banner-tagline {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 8px 0 0; color: #00ff00; font-size: 0.75rem;
+}
+
+/* ---------------------------------------------------------------- Lord of the Rings (parchment) */
+:root[data-skin="lotr"] {
+  --bg: #efe4c4; --surface: #fbf5e4; --raised: #f3e9cc; --text: #2b2116; --muted: #5a4730;
+  --border: #b59a6a; --input: #fffaf0; --input-advanced: #f4ead0;
+  --link: #2f5d34; --hover: #f1e5c3; --accent-soft: #f1e2b8; --shadow: 0 2px 12px #5a3d1a1f;
+  --ciena-red: #8b1e1e; --ciena-red-600: #6d1414;
+  --lotr-green: #2e4529; --lotr-green-deep: #1f3220; --lotr-gold: #b8963e; --lotr-cream: #f6ebc8;
+  --lotr-display: "Uncial Antiqua", "American Uncial", Luminari, Harrington, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+:root[data-skin="lotr"]:not([data-font="opendyslexic"]) {
+  --font-sans: "Palatino Linotype", Palatino, "Book Antiqua", "EB Garamond", Garamond, Georgia, serif;
+}
+:root[data-skin="lotr"]:not([data-font="opendyslexic"]) h1,
+:root[data-skin="lotr"]:not([data-font="opendyslexic"]) h2,
+:root[data-skin="lotr"]:not([data-font="opendyslexic"]) h3,
+:root[data-skin="lotr"]:not([data-font="opendyslexic"]) .lotr-banner-title { font-family: var(--lotr-display); font-weight: 400; letter-spacing: .01em; }
+:root[data-skin="lotr"] body {
+  background: radial-gradient(ellipse at center, transparent 55%, #b8963e33), linear-gradient(160deg, #f6eed3, #eadcb4 55%, #d9c497) fixed;
+  font-variant-numeric: oldstyle-nums;
+}
+:root[data-skin="lotr"] input, :root[data-skin="lotr"] select, :root[data-skin="lotr"] textarea,
+:root[data-skin="lotr"] table, :root[data-skin="lotr"] .code-block, :root[data-skin="lotr"] code { font-variant-numeric: lining-nums tabular-nums; }
+:root[data-skin="lotr"] h1 { color: var(--lotr-green); }
+:root[data-skin="lotr"] h2 { color: #6d1414; }
+:root[data-skin="lotr"] h3 { color: var(--lotr-green); }
+
+/* Forest-green header with gold trim. */
+:root[data-skin="lotr"] .app-header {
+  background: linear-gradient(180deg, #34502e, var(--lotr-green-deep)); border-bottom: 3px solid var(--lotr-gold); color: var(--lotr-cream);
+}
+:root[data-skin="lotr"] .brand img { background: var(--lotr-cream); border-radius: 999px; padding: 3px 7px; box-shadow: 0 0 0 1px var(--lotr-gold); }
+:root[data-skin="lotr"] .brand > div { color: var(--lotr-cream); }
+:root[data-skin="lotr"] .brand span, :root[data-skin="lotr"] .app-header .breadcrumbs { color: #e2cf96; }
+:root[data-skin="lotr"] .app-header .breadcrumbs strong { color: #fff6dc; }
+:root[data-skin="lotr"] .app-header .header-separator { background: var(--lotr-gold); border-color: var(--lotr-gold); }
+
+/* Parchment sidebar. */
+:root[data-skin="lotr"] .app-navigation { background: linear-gradient(180deg, #f7efd6, #e9dbb2); border-right: 1px solid var(--border); }
+:root[data-skin="lotr"] .app-navigation a { border-radius: 999px; }
+:root[data-skin="lotr"] .app-navigation a[aria-current="page"] { background: var(--lotr-green); color: var(--lotr-cream); box-shadow: inset 0 0 0 1px var(--lotr-gold); }
+:root[data-skin="lotr"] .app-navigation a[aria-current="page"] svg { color: #e2c46a; }
+:root[data-skin="lotr"] .nav-group-label { color: #6d1414; }
+
+/* Cards with dark-green title bars. */
+:root[data-skin="lotr"] .panel,
+:root[data-skin="lotr"] .tool-card,
+:root[data-skin="lotr"] .overview-directory-item,
+:root[data-skin="lotr"] .settings-dialog {
+  background: #fbf5e4f0; border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: inset 0 0 0 3px #fbf5e4, inset 0 0 0 4px #e2cf96, var(--shadow);
+}
+:root[data-skin="lotr"] .panel { padding: 20px; }
+:root[data-skin="lotr"] .panel > .panel-heading:first-child {
+  margin: -19px -19px 18px; padding: 10px 18px 11px; border-radius: 11px 11px 0 0;
+  background: linear-gradient(180deg, #34502e, var(--lotr-green-deep)); border-bottom: 2px solid var(--lotr-gold);
+}
+:root[data-skin="lotr"] .panel > .panel-heading:first-child h2 { color: var(--lotr-cream); margin: 0; font-size: 1.05rem; }
+:root[data-skin="lotr"] .panel > .panel-heading:first-child p { color: #dccb9c; font-style: italic; margin-top: 3px; }
+:root[data-skin="lotr"] .panel > .panel-heading:first-child code { color: #f6ebc8; background: transparent; }
+:root[data-skin="lotr"] .panel > .panel-heading-actions:first-child { align-items: center; }
+:root[data-skin="lotr"] .tool-card:hover { border-color: var(--lotr-gold); }
+:root[data-skin="lotr"] .tool-icon { border-radius: 999px; background: var(--lotr-green); color: var(--lotr-cream); border-color: var(--lotr-gold); }
+:root[data-skin="lotr"] .overview-tasks .overview-missions .panel { border-top: 1px solid var(--border); }
+
+/* Deep-red rule on section headings. */
+:root[data-skin="lotr"] .section-heading,
+:root[data-skin="lotr"] .page-heading > div:first-child { border-left: 4px solid #8b1e1e; padding-left: 14px; }
+:root[data-skin="lotr"] .eyebrow { color: #6d1414; font-variant: small-caps; letter-spacing: .12em; }
+
+/* Pill buttons with thin brown and gold borders. */
+:root[data-skin="lotr"] .button,
+:root[data-skin="lotr"] .icon-button,
+:root[data-skin="lotr"] .wizard-steps button,
+:root[data-skin="lotr"] .prose .copy { border-radius: 999px; border: 1px solid #8a6d3b; background-color: #fbf5e4; color: var(--text); }
+:root[data-skin="lotr"] .button:hover, :root[data-skin="lotr"] .icon-button:hover { background-color: #f1e2b8; border-color: var(--lotr-gold); }
+:root[data-skin="lotr"] .button.primary { background: var(--lotr-green); color: var(--lotr-cream); border-color: var(--lotr-gold); }
+:root[data-skin="lotr"] .button.primary:hover { background: #3d5a36; }
+:root[data-skin="lotr"] .button.evc-create { background: #14a05a; color: #1a1a1a; border-color: #0b6b3a; }
+:root[data-skin="lotr"] .button.evc-remove { background: #a31d1d; color: #fff; border-color: #6d1414; }
+:root[data-skin="lotr"] .button.evc-node-info { background: #e0a526; color: #1a1a1a; border-color: #8a6d3b; }
+:root[data-skin="lotr"] .github-project { color: var(--link); }
+:root[data-skin="lotr"] .app-header .button, :root[data-skin="lotr"] .app-header .icon-button { border-color: var(--lotr-gold); }
+:root[data-skin="lotr"] .segments { border-radius: 999px; background: #efe2bd; border-color: #8a6d3b; }
+:root[data-skin="lotr"] .segments button { border-radius: 999px; }
+:root[data-skin="lotr"] .segments button[aria-pressed="true"] { background: var(--lotr-green); color: var(--lotr-cream); }
+:root[data-skin="lotr"] .wizard-steps button[aria-current="step"] { background: var(--lotr-green); color: var(--lotr-cream); border-color: var(--lotr-gold); }
+
+/* Fields, code and tables. */
+:root[data-skin="lotr"] .input-field input[type="text"], :root[data-skin="lotr"] .input-field input[type="password"],
+:root[data-skin="lotr"] .input-field input[type="number"], :root[data-skin="lotr"] .input-field input:not([type]),
+:root[data-skin="lotr"] .input-field select, :root[data-skin="lotr"] .input-field textarea,
+:root[data-skin="lotr"] .entry-form input, :root[data-skin="lotr"] .entry-form select, :root[data-skin="lotr"] .entry-form textarea,
+:root[data-skin="lotr"] .checkbox-dropdown-trigger, :root[data-skin="lotr"] .settings-grid select { border-radius: 8px; border-color: #a88b58; }
+:root[data-skin="lotr"] .code-block { background: #fffaf0; border-color: #a88b58; border-radius: 10px; }
+:root[data-skin="lotr"] .code-heading { background: #efe2bd; color: #4a3a25; border-bottom-color: #c8ad78; }
+:root[data-skin="lotr"] .code-copy { border-radius: 999px; }
+:root[data-skin="lotr"] .tab-list { border-bottom-color: #c8ad78; }
+:root[data-skin="lotr"] .tab-list button[aria-selected="true"] { color: #6d1414; }
+:root[data-skin="lotr"] .toast-message { background: var(--lotr-green-deep); color: var(--lotr-cream); border: 1px solid var(--lotr-gold); }
+:root[data-skin="lotr"] .multicfg-table th, :root[data-skin="lotr"] .multicfg-head-row td { background: #efe2bd; }
+:root[data-skin="lotr"] .prose a, :root[data-skin="lotr"] .text-action { color: var(--link); }
+
+/* Page banner. */
+:root[data-skin="lotr"] .lotr-banner {
+  margin: 0 0 24px; padding: 12px 16px 14px; text-align: center;
+  border-top: 3px double var(--lotr-gold); border-bottom: 3px double var(--lotr-gold);
+}
+:root[data-skin="lotr"] .lotr-banner-title { margin: 0; color: var(--lotr-green); font-size: clamp(1.5rem, 3.2vw, 2.5rem); line-height: 1.2; }
+:root[data-skin="lotr"] .lotr-banner-title::before, :root[data-skin="lotr"] .lotr-banner-title::after { content: " \2756 "; color: var(--lotr-gold); font-size: .6em; vertical-align: middle; }
+:root[data-skin="lotr"] .lotr-banner-subtitle { margin: 6px auto 0; max-width: 46rem; color: var(--muted); font-style: italic; font-size: 0.875rem; }
+
+@media (max-width: 700px) {
+  :root[data-skin="retro"] .app-navigation { margin: 0; }
+  :root[data-skin="retro"] .app-main { margin: 8px; }
+  :root[data-skin="retro"] .panel { padding: 15px; }
+  :root[data-skin="retro"] .panel > .panel-heading:first-child { margin: -12px -12px 14px; }
+  :root[data-skin="lotr"] .panel { padding: 17px; }
+  :root[data-skin="lotr"] .panel > .panel-heading:first-child { margin: -16px -16px 16px; }
+}
+@media print {
+  :root[data-skin="retro"] body, :root[data-skin="lotr"] body { background: #fff; }
+  .theme-banner { display: none !important; }
+}
