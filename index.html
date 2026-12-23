@@ -3,17 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SAOS10 Node Launchpad</title>
-    <link rel="icon" href="./assets/lightbulb-DhJdPKEK.svg" type="image/svg+xml" />
+    <title>Ciena SAOS Node Launchpad</title>
+    <link rel="icon" href="./assets/rocket-DWPV6cRk.svg" type="image/svg+xml" />
     <script>
       // Apply the saved theme before the React application paints.
       try {
         const d = document.documentElement;
         d.dataset.theme = localStorage.getItem('snl-theme') || localStorage.getItem('tbf-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const skin = JSON.parse(localStorage.getItem('snl-ui-theme') || '"modern"');
+        d.dataset.skin = skin === 'retro' || skin === 'lotr' ? skin : 'modern';
+        // Retro and Lord of the Rings have fixed palettes; the saved light/dark preference returns with Modern.
+        if (d.dataset.skin !== 'modern') d.dataset.theme = 'light';
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="./assets/index-BSz3rUHm.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CuNxthV2.css">
+    <script type="module" crossorigin src="./assets/index-wVOFiLZq.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CeuTWrsh.css">
   </head>
   <body>
     <div id="root"></div>
