@@ -12,12 +12,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
+      - name: Install desktop dependencies (MultiCFG SSH tests)
+        run: npm ci --prefix experiments/snl-desktop --ignore-scripts
       - name: package.json version matches the top CHANGELOG.md release
         run: node bin/changelog.js check
       - name: Check TypeScript
@@ -28,7 +30,7 @@ jobs:
       - name: Sanity-check the build output
         run: test -s site/index.html && ls -l release/
       - name: Upload the packaged site as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: saos10-node-launchpad
           path: release/
@@ -41,7 +43,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Verify CHANGELOG.md was updated

@@ -1,0 +1,37 @@
+{
+  "name": "snl-desktop",
+  "version": "2.0.13",
+  "private": true,
+  "type": "module",
+  "description": "Ciena SAOS Node Launchpad desktop application",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "postinstall": "node patch-node-gyp.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "node patch-node-gyp.mjs --verify && node build.mjs",
+    "start": "electron .",
+    "package:mac": "node patch-node-gyp.mjs --verify && node mac-package.mjs",
+    "package:linux": "node patch-node-gyp.mjs --verify && node linux-package.mjs",
+    "package:win": "node patch-node-gyp.mjs --verify && node win-package.mjs",
+    "test:build-dependencies": "node --test build-dependencies.test.js",
+    "test:packaged": "node smoke-packaged.mjs",
+    "test": "node --test host-keys.test.js inventory.test.js multicfg-read.test.js windows-acl.test.js"
+  },
+  "dependencies": {
+    "ssh2": "1.17.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ssh2": "1.15.6",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.1": "11.0.10",
+    "tar": "8.0.5",
+    "plist@<5.0.1": "5.2.2"
+  }
+}

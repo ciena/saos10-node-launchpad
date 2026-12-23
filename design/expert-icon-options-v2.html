@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CLI cheatsheet icon concepts - Round 2</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; width: 1440px; background: #f5f5f5; color: #1a1a1a; font-family: Aptos, "Segoe UI", Calibri, Arial, sans-serif; border-top: 8px solid #dc0000; padding: 30px 40px; }
+h1 { font-size: 32px; margin: 0 0 10px; }
+header p { color: #555; margin: 0 0 24px; font-size: 18px; }
+main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+article { border: 1px solid #c8c8c8; border-radius: 16px; padding: 20px; background: white; }
+h2 { font-size: 22px; margin: 0; display: flex; gap: 16px; align-items: center; }
+h2 span { color: #dc0000; font-size: 28px; }
+.large { display: block; width: 155px; height: 155px; margin: 16px auto 10px; }
+.meaning { text-align: center; font-size: 17px; margin: 0 0 18px; color: #555; }
+.caption { font-size: 16px; color: #555; margin: 0 0 8px; }
+.row { display: flex; align-items: center; gap: 12px; height: 48px; padding: 10px 12px; border-radius: 8px; font-size: 18px; }
+.row svg { flex: none; }
+.dark { background: #1e1e1e; color: #ededed; margin-top: 6px; }
+.sizes { font-size: 14px; color: #555; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; height: 27px; }
+footer { margin-top: 20px; font-size: 17px; color: #555; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+<defs>
+  <symbol id="brain-mirrored" viewBox="0 0 100 100">
+    <g transform="translate(100 0) scale(-1 1)" stroke-width="5">
+      <path d="M14 59C4 50 9 35 21 31C22 17 36 9 49 15C62 6 79 13 81 26C96 27 99 44 90 53C94 65 81 77 68 73L64 89H54L57 72C48 74 42 70 38 64C28 69 19 66 14 59Z"/>
+      <path d="M22 32C35 28 43 34 41 44M50 16C45 28 50 36 61 36M15 51C28 46 35 50 34 58M79 30C67 26 59 35 64 45M50 58C56 48 70 49 74 60"/>
+    </g>
+  </symbol>
+  <symbol id="wand" viewBox="0 0 24 24">
+    <path d="m4 18 11-11 3 3L7 21Z M12 10l3 3"/>
+    <path d="m18 2 .8 2.2L21 5l-2.2.8L18 8l-.8-2.2L15 5l2.2-.8Z" fill="currentColor" stroke="none"/>
+    <path d="M7 3v4M5 5h4M21 13v4M19 15h4"/>
+  </symbol>
+  <symbol id="hat-wand" viewBox="0 0 24 24">
+    <path d="M3 21h18M6 20 5 10h12l-1 10M6 16h10"/>
+    <path d="m12 10 7-7 2 2-6 6M17 5l2 2M5 2v4M3 4h4"/>
+    <path d="M10 6v2M9 7h2"/>
+  </symbol>
+  <symbol id="terminal-spark" viewBox="0 0 24 24">
+    <path d="M12 4H4a2 2 0 0 0-2 2v14h20V12M6 9l4 3-4 3M13 16h4"/>
+    <path d="m18 2 1.2 3.8L23 7l-3.8 1.2L18 12l-1.2-3.8L13 7l3.8-1.2Z"/>
+  </symbol>
+  <symbol id="bulb" viewBox="0 0 24 24">
+    <path d="M8 17c0-3-3-3.5-3-8a7 7 0 0 1 14 0c0 4.5-3 5-3 8ZM9 20h6M10 23h4M12 16v-5M9 9l3 2 3-2"/>
+  </symbol>
+  <symbol id="wizard" viewBox="0 0 24 24">
+    <path d="M2 21c5-3 15-3 20 0-5 2-15 2-20 0ZM5 19 12 2l2 5 5 12"/>
+    <path d="m12 10 .7 1.8 1.8.7-1.8.7L12 15l-.7-1.8-1.8-.7 1.8-.7Z" fill="currentColor" stroke="none"/>
+    <path d="M18 2v4M16 4h4"/>
+  </symbol>
+</defs>
+</svg>
+<header>
+  <h1>CLI cheatsheet: expert / tips &amp; tricks icon options</h1>
+  <p>Six concepts, including the mirrored previous #5. Compare the small previews before the enlarged artwork.</p>
+</header>
+<main>
+  <article data-icon="brain-mirrored">
+    <h2><span>1</span>Mirrored brain</h2>
+    <svg class="large"><use href="#brain-mirrored"/></svg>
+    <p class="meaning">Previous #5, horizontally flipped</p>
+  </article>
+  <article data-icon="wand">
+    <h2><span>2</span>Magic wand</h2>
+    <svg class="large"><use href="#wand"/></svg>
+    <p class="meaning">Clever tricks / a little CLI magic</p>
+  </article>
+  <article data-icon="hat-wand">
+    <h2><span>3</span>Top hat + wand</h2>
+    <svg class="large"><use href="#hat-wand"/></svg>
+    <p class="meaning">A bag of tricks / commands to reveal</p>
+  </article>
+  <article data-icon="terminal-spark">
+    <h2><span>4</span>Terminal + sparkle</h2>
+    <svg class="large"><use href="#terminal-spark"/></svg>
+    <p class="meaning">Power-user commands / CLI expertise</p>
+  </article>
+  <article data-icon="bulb">
+    <h2><span>5</span>Lightbulb</h2>
+    <svg class="large"><use href="#bulb"/></svg>
+    <p class="meaning">Useful insights / tips and ideas</p>
+  </article>
+  <article data-icon="wizard">
+    <h2><span>6</span>Wizard hat</h2>
+    <svg class="large"><use href="#wizard"/></svg>
+    <p class="meaning">Expert knowledge / command wizardry</p>
+  </article>
+</main>
+<footer>Comparison only - the application icon has not been changed. All concepts are original SVG artwork.</footer>
+<script>
+for (const card of document.querySelectorAll('article')) {
+  const id = card.dataset.icon;
+  const icon = size => `<svg width="${size}" height="${size}" aria-hidden="true"><use href="#${id}"/></svg>`;
+  card.insertAdjacentHTML('beforeend', `
+    <p class="caption">20 px - light / dark sidebar previews</p>
+    <div class="row">${icon(20)}CLI cheatsheet</div>
+    <div class="row dark">${icon(20)}CLI cheatsheet</div>
+    <div class="sizes">17 px ${icon(17)} <span>|</span> 24 px ${icon(24)}</div>`);
+}
+</script>
+</html>

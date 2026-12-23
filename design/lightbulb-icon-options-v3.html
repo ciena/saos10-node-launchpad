@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulb 1 - SAOS10 Node Launchpad</title>
+<link id="sample-favicon" rel="icon" type="image/svg+xml">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f5f5; color: #1a1a1a; font-family: Aptos, "Segoe UI", Calibri, Arial, sans-serif; border-top: 8px solid #dc0000; padding: 28px 36px; }
+header, main, footer { max-width: 1440px; margin-inline: auto; }
+h1 { font-size: 30px; margin: 0 0 10px; }
+header p { color: #555; margin: 0 0 20px; font-size: 17px; }
+main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+article { border: 1px solid #c8c8c8; border-radius: 14px; padding: 18px; background: white; min-width: 0; }
+h2 { font-size: 21px; margin: 0; display: flex; gap: 14px; align-items: center; }
+h2 span { color: #dc0000; font-size: 27px; }
+.large { display: block; width: 116px; height: 116px; margin: 12px auto; }
+.meaning { text-align: center; font-size: 16px; margin: 0 0 14px; color: #555; min-height: 20px; }
+.caption { font-size: 14px; color: #555; margin: 10px 0 6px; }
+.row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 8px 10px; border-radius: 7px; font-size: 17px; }
+.row svg { flex: none; }
+.dark { background: #1e1e1e; color: #ededed; margin-top: 5px; }
+.tab { background: #f0f0f0; border: 1px solid #c8c8c8; border-radius: 9px 9px 0 0; height: 36px; display: flex; align-items: center; gap: 9px; padding: 8px 12px; font-size: 13px; }
+.tab.dark { background: #262626; border-color: #555; }
+.tab svg { color: #dc0000; flex: none; }
+.tab .close { margin-left: auto; font-size: 18px; }
+.sizes { display: flex; gap: 9px; align-items: center; justify-content: center; font-size: 13px; color: #555; margin-top: 10px; height: 25px; }
+.sizes svg { color: #dc0000; }
+button { display: block; width: 100%; cursor: pointer; background: white; border: 1px solid #c8c8c8; border-radius: 6px; padding: 8px 10px; margin-top: 10px; font: inherit; font-size: 14px; color: #1a1a1a; }
+button:hover { background: #f5f5f5; }
+button[aria-pressed="true"] { border-color: #dc0000; font-weight: 700; }
+button:focus-visible { outline: 2px solid #1e1ec8; outline-offset: 2px; }
+footer { padding-top: 16px; font-size: 15px; color: #555; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+@media(max-width:1000px) { main { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) { body { padding: 20px 14px; } main { grid-template-columns: 1fr; } h1 { font-size: 25px; } }
+</style>
+<header>
+  <h1>Lightbulb icons: six variants + Ciena-red favicons</h1>
+  <p>#1 is the previous lightbulb, unchanged. Each card shows 20 px sidebar icons and 16 px browser-tab mockups.</p>
+</header>
+<main>
+  <article data-variant="1"><h2><span>1</span>Original filament</h2><p class="meaning">The current choice from Round 2</p></article>
+  <article data-variant="2"><h2><span>2</span>Clean outline</h2><p class="meaning">Fewer details for small sizes</p></article>
+  <article data-variant="3"><h2><span>3</span>Classic glowing bulb</h2><p class="meaning">Short rays emphasize an idea</p></article>
+  <article data-variant="4"><h2><span>4</span>Bulb + sparkle</h2><p class="meaning">Tips, tricks and a little magic</p></article>
+  <article data-variant="5"><h2><span>5</span>CLI filament</h2><p class="meaning">A command prompt inside the bulb</p></article>
+  <article data-variant="6"><h2><span>6</span>Bold silhouette</h2><p class="meaning">Stronger presence at favicon size</p></article>
+</main>
+<footer>
+  <span id="selection" role="status" aria-live="polite">Sample tab favicon: #1, Ciena red (#DC0000).</span>
+  Open this HTML in a browser and use “Try in this tab” to switch its real favicon. The application is unchanged.
+</footer>
+<script>
+const variants = [
+  '<path d="M8 17c0-3-3-3.5-3-8a7 7 0 0 1 14 0c0 4.5-3 5-3 8ZM9 20h6M10 23h4M12 16v-5M9 9l3 2 3-2"/>',
+  '<path d="M8 16c0-2.5-3-3.5-3-7a7 7 0 0 1 14 0c0 3.5-3 4.5-3 7ZM9 19h6M10 22h4"/>',
+  '<path d="M8.5 16c0-2-2.5-3-2.5-6a6 6 0 0 1 12 0c0 3-2.5 4-2.5 6ZM9 19h6M10 22h4M12 1v1M3 4l1 1M20 5l1-1M1 11h2M21 11h2M12 15v-4M10 9l2 2 2-2"/>',
+  '<path d="M8 17c0-2.5-3-3.5-3-7a6.5 6.5 0 0 1 8-6.3M18 10c0 3.5-3 4.5-3 7ZM9 20h5M10 23h3M11.5 16v-4M9.5 10l2 2 2-2"/>'
+    + '<path d="m18 1 1.2 3.8L23 6l-3.8 1.2L18 11l-1.2-3.8L13 6l3.8-1.2Z"/>',
+  '<path d="M7 17c0-3-3-4-3-8a8 8 0 0 1 16 0c0 4-3 5-3 8ZM8 20h8M10 23h4M8 7l3 3-3 3M13 13h3"/>',
+  '<path fill="currentColor" stroke="none" d="M12 1a8 8 0 0 0-8 8c0 4 3 5.5 3.5 8h9C17 14.5 20 13 20 9a8 8 0 0 0-8-8Zm-1 5a1 1 0 0 1 2 0v6a1 1 0 0 1-2 0ZM8 19h8v2H8Zm2 3h4v2h-4Z" fill-rule="evenodd"/>',
+];
+const svg = (index, size, color = 'currentColor') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${variants[index]}</svg>`;
+function selectVariant(index) {
+  document.getElementById('sample-favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg(index, 32, '#DC0000').replaceAll('currentColor', '#DC0000'));
+  document.title = `Bulb ${index + 1} - SAOS10 Node Launchpad`;
+  document.getElementById('selection').textContent = `Sample tab favicon: #${index + 1}, Ciena red (#DC0000). `;
+  for (const button of document.querySelectorAll('button')) button.setAttribute('aria-pressed', String(Number(button.dataset.index) === index));
+}
+for (const card of document.querySelectorAll('article')) {
+  const index = Number(card.dataset.variant) - 1;
+  const title = card.querySelector('.meaning');
+  title.insertAdjacentHTML('beforebegin', svg(index, 116).replace('<svg ', '<svg class="large" '));
+  card.insertAdjacentHTML('beforeend', `
+    <p class="caption">Sidebar / Overview - 20 px</p>
+    <div class="row">${svg(index, 20)}CLI cheatsheet</div>
+    <div class="row dark">${svg(index, 20)}CLI cheatsheet</div>
+    <p class="caption">Ciena-red favicon - 16 px, light / dark tabs</p>
+    <div class="tab">${svg(index, 16)}SAOS10 Node Launchpad<span class="close">&#215;</span></div>
+    <div class="tab dark">${svg(index, 16)}SAOS10 Node Launchpad<span class="close">&#215;</span></div>
+    <div class="sizes">16 px ${svg(index, 16)} <span>|</span> 24 px ${svg(index, 24)} <span>|</span> 32 px ${svg(index, 32)}</div>
+    <button type="button" data-index="${index}" aria-pressed="false">Try #${index + 1} in this tab</button>`);
+  card.querySelector('button').addEventListener('click', () => selectVariant(index));
+}
+selectVariant(0);
+</script>
+</html>

@@ -1,0 +1,145 @@
+[
+ {
+  "cell": "A1",
+  "formula": null,
+  "value": "Start at the far-left tab and work your way right.",
+  "fill": null,
+  "bold": true,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 16.0,
+  "comment": null
+ },
+ {
+  "cell": "A3",
+  "formula": null,
+  "value": "# Tab Quick Summary: ",
+  "fill": null,
+  "bold": true,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A4",
+  "formula": null,
+  "value": "\u201cInitial Cfgs\u201d \u2013 To clear out the default ZTP configs and load up basic IP connectivity",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A5",
+  "formula": null,
+  "value": "\u201cSample Golden Cfgs\u201d \u2013 To cfg the license server (or activate the trial license) and has great common configs that most customer load up on every node (with minor tweaks)",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A6",
+  "formula": null,
+  "value": "\u201cSAOS10 Cheatsheet\u201d tab \u2013 great set of troubleshooting and usability commands\u2026 Starts with easy/common cmds then gets more complex.",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A7",
+  "formula": null,
+  "value": "\u201cNID L2 EVCs\u201d \u2013 Simple VLAN config creator. Fill in the yellow fields and copy/paste in the output. Only useful for basic, single-node VLAN/QinQ configs (no IP/MPLS)",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A8",
+  "formula": null,
+  "value": "\"L3 IP-Ints\" \u2013 Simple Layer 3 IP Interface config creator for SAOS10, SAOS8 and SAOS6.",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A9",
+  "formula": null,
+  "value": "\"SATBenchmarkCreator\" \u2013 Fill in the yellow fields (and others, to suit) and copy/paste the Generator and/or Reflector cfgs into endpoint nodes. If uncertain on what to enter, look for hints in Columns D and E.",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A11",
+  "formula": null,
+  "value": "To unlock tabs, right-click Tab->Unprotect (no pw). Locked to prevent accidental formula edits.",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A12",
+  "formula": null,
+  "value": "Spreadsheet is not perfect for all scenarios.",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A13",
+  "formula": null,
+  "value": "If you find mistakes or bugs, please report the issue in the public GitHub repository.",
+  "fill": null,
+  "bold": false,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "A15",
+  "formula": null,
+  "value": "https://ciena.github.io/saos-labs/",
+  "fill": null,
+  "bold": true,
+  "italic": false,
+  "font_color": "theme10",
+  "size": 12.0,
+  "comment": null
+ },
+ {
+  "cell": "B15",
+  "formula": null,
+  "value": " --> NEW!! Great resource for SAOS10 Fundamentals, sample configs and containerlab exercises. \u00a0",
+  "fill": null,
+  "bold": true,
+  "italic": false,
+  "font_color": "theme1",
+  "size": 12.0,
+  "comment": null
+ }
+]

@@ -10,7 +10,11 @@ export const SERVICE_FIELDS = [
   { path: 'serviceName', label: 'Service Name', type: 'text', tier: 'basic', cell: 'D2', hint: 'Used for FD name and part of FP and CFM names.' },
   { path: 'device', label: 'Device Type', ...sel(G.DEVICE_TYPES), tier: 'basic', cell: 'D3',
     hint: s => s.device === G.DEVICE_392X ? '392x uses an FD SVLAN, and often transforms on UNI.' : undefined },
-  { path: 'fdSvlan', label: "FD's SVLAN", type: 'text', tier: 'basic', cell: 'D10', hint: '392x only: the VLAN the FD switches on.', when: s => s.device === G.DEVICE_392X },
+  { path: 'fdSvlan', label: "FD's SVLAN", type: 'text', tier: 'basic', cell: 'D10',
+    hint: s => s.device === G.DEVICE_392X ? 'The VLAN the FD switches on and ingress transforms use.'
+      : 'Shared VLAN used by ingress push and stamp transforms on both endpoints.',
+    when: s => s.device === G.DEVICE_392X
+      || [s.left.ingressOp, s.right.ingressOp].some(op => ['push-vid', 'stamp-vid-value'].includes(op)) },
   { path: 'serviceType', label: 'Service Type', ...sel(G.SERVICE_TYPES), tier: 'advanced', cell: 'D48', typical: 'ELAN', hint: 'ELAN = VPLS FD (MAC learning).\nELINE = VPWS FD (point-to-point).\nIf unsure, select ELAN.' },
   { path: 'emitMtu', label: 'Include logical-port MTU lines', ...yes, tier: 'advanced', typical: false, hint: 'Max = 9800 Bytes. If <10.9.0, max = 9216.' },
 ];
@@ -41,7 +45,9 @@ export const SIDE_ADVANCED = [
 export const CFM_BASIC = [
   { path: 'cfm.endpoint', label: 'Apply to which endpoint?', ...sel(['Left', 'Right']), tier: 'basic', when: s => s.cfm.enabled },
   { path: 'cfm.localMep', label: 'Local MEP ID', type: 'text', tier: 'basic', when: s => s.cfm.enabled, hint: "Must match the far end's Remote MEP ID." },
-  { path: 'cfm.remoteMep', label: 'Remote MEP ID', type: 'text', tier: 'basic', when: s => s.cfm.enabled, hint: "Must match the far end's Local MEP ID." },
+  { path: 'cfm.remoteMep', label: 'Remote MEP ID', type: 'text', tier: 'basic',
+    when: s => s.cfm.enabled && (s.cfm.dmm || s.cfm.slm || !!s.cfm.staticRemoteMac),
+    hint: "Must match the far end's Local MEP ID." },
   { path: 'cfm.dmm', label: 'Enable Y.1731 DMM?', ...yes, tier: 'basic', when: s => s.cfm.enabled, hint: 'Measures delay (latency/jitter).' },
   { path: 'cfm.slm', label: 'Enable Y.1731 SLM?', ...yes, tier: 'basic', when: s => s.cfm.enabled, hint: 'Measures loss (outage duration).' },
 ];
@@ -56,11 +62,11 @@ export const CFM_ADVANCED = [
   { path: 'cfm.ccmPriority', label: 'CCM Priority', ...sel(G.PRIORITIES), typical: '3' },
   { path: 'cfm.lowestFault', label: 'Lowest Fault Priority', ...sel(G.LOWEST_FAULT), typical: 'remote-mac-error' },
   { path: 'cfm.tagged', label: 'Tagged CFM', ...yes, typical: true },
-  { path: 'cfm.dmmInterval', label: 'DMM Interval', ...sel(G.CCM_INTERVALS), typical: '1s', when: s => s.cfm.dmm },
+  { path: 'cfm.dmmInterval', label: 'DMM Interval', ...sel(G.CCM_INTERVALS), typical: '1s', when: s => s.cfm.dmm && !s.cfm.dmmMessagePeriod },
   { path: 'cfm.dmmPriority', label: 'DMM Priority', ...sel(G.PRIORITIES), typical: '3', when: s => s.cfm.dmm },
   { path: 'cfm.dmmFrameSize', label: 'DMM Frame Size', type: 'text', typical: '64', when: s => s.cfm.dmm },
   { path: 'cfm.dmmTestId', label: 'DMM Test ID', type: 'text', typical: '4', when: s => s.cfm.dmm },
-  { path: 'cfm.slmInterval', label: 'SLM Interval', ...sel(G.CCM_INTERVALS), typical: '1s', when: s => s.cfm.slm },
+  { path: 'cfm.slmInterval', label: 'SLM Interval', ...sel(G.CCM_INTERVALS), typical: '1s', when: s => s.cfm.slm && !s.cfm.slmMessagePeriod },
   { path: 'cfm.slmPriority', label: 'SLM Priority', ...sel(G.PRIORITIES), typical: '3', when: s => s.cfm.slm && s.cfm.slmAccelerate !== 'true' },
   { path: 'cfm.slmFrameSize', label: 'SLM Frame Size', type: 'text', typical: '64', when: s => s.cfm.slm, hint: 'Accelerated SLM fixes this at 64 bytes; no frame-size override is emitted.' },
   { path: 'cfm.slmTestId', label: 'SLM Test ID', type: 'text', typical: '4', when: s => s.cfm.slm, hint: 'Accelerated SLM fixes this at 1; no Test ID override is emitted.' },

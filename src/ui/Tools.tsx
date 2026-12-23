@@ -2,8 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, CircleHelp, Copy, Share2, ShieldCheck } from 'lucide-react';
 import * as Ip from '../generator/l3ip.js';
 import * as Sat from '../generator/sat.js';
+import { l2SatSettings } from './L2Builder';
+import { xmlSection } from '../generator/xml-output.js';
+import { satXmlGeneratorConfig, satXmlGeneratorOps, satXmlGeneratorRemoval, satXmlReflectorConfig, satXmlReflectorOps, satXmlReflectorRemoval } from '../generator/sat-xml.js';
+import { ipXmlConfig, ipXmlRemoval } from '../generator/ip-xml.js';
 import { CodeBlock as CommandCodeBlock, CreatorCodeBlock as CodeBlock, InputField, OutputTabs, PageHead, Panel, Issues, ResetButton, Segments } from './components';
-import { copyText, fieldValue, isRecord, replaceField, shareSettings, startConfigReview, useSharedSettings, useStored, type IpInput, type SatInput } from './state';
+import { copyText, fieldValue, isRecord, notify, replaceField, shareSettings, startConfigReview, useSharedSettings, useStored, type IpInput, type SatInput } from './state';
 
 interface ToolField<T> {
   key: keyof T & string;
@@ -11,6 +15,7 @@ interface ToolField<T> {
   options?: readonly string[];
   check?: boolean;
   hint?: string | ((state: T) => ReactNode);
+  help?: ReactNode;
   render?: (input: T, onChange: (input: T) => void) => ReactNode;
 }
 function FormFields<T extends object>({ input, fields, onChange, advanced = false }: {
@@ -21,19 +26,42 @@ function FormFields<T extends object>({ input, fields, onChange, advanced = fals
     : <InputField key={field.key} id={field.key} label={field.label}
     value={fieldValue(input, field.key)} check={field.check} options={field.options} advanced={advanced}
     onChange={value => onChange(replaceField(input, field.key, value))}
+    labelHelp={field.help && <SatFieldHelp id={field.key} label={field.label}>{field.help}</SatFieldHelp>}
     hint={typeof field.hint === 'function' ? field.hint(input) : field.hint} />)}</div>;
+}
+
+function SatFieldHelp({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current;
+    return () => node?.close();
+  }, []);
+  const titleId = `sat-${id}-help-title`;
+  return <>
+    <button type="button" className="text-action" aria-label={`${label} help`} aria-haspopup="dialog"
+      onClick={() => dialog.current?.showModal()}><CircleHelp size={15} aria-hidden="true" /></button>
+    <dialog ref={dialog} className="sat-test-help-dialog" aria-labelledby={titleId}>
+      <h2 id={titleId}>{label}</h2>
+      {children}
+      <form method="dialog" className="mt-5"><button className="button primary">Close</button></form>
+    </dialog>
+  </>;
 }
 const modeOptions = [{ id: 'basic', label: 'Basic' }, { id: 'advanced', label: 'Advanced' }] as const;
 const ipBasic: ToolField<IpInput>[] = [
   { key: 'platform', label: 'SAOS platform', options: Ip.PLATFORMS },
+  { key: 'protocol', label: 'Protocol', options: Ip.PROTOCOLS },
   { key: 'name', label: 'Interface name', hint: 'Used for IP-Int name, and part of FD and FP names.' },
   { key: 'address', label: 'IPv4 address', hint: 'Use an address assigned to this local interface.' },
-  { key: 'prefix', label: 'Subnet prefix length', hint: 'For loopback config, set to 32.\nSAOS10 broadcast interfaces use up to /30, point-to-point up to /31.' },
+  { key: 'prefix', label: 'IPv4 prefix length', hint: 'For loopback config, set to 32.\nSAOS10 broadcast interfaces use up to /30, point-to-point up to /31.' },
+  { key: 'ipv6Address', label: 'IPv6 address', hint: 'Enter a global unicast address or ULA (fd00::/8), e.g., fd00:1::1. Link-local addresses use a separate SAOS setting.' },
+  { key: 'ipv6Prefix', label: 'IPv6 prefix length', hint: 'For loopback config, set to 128.\nTypical routed prefix is 64 or 126/127.' },
   { key: 'port', label: 'Logical port', hint: 'Examples: 8 or 1/1.' },
   { key: 'vlan', label: 'VLAN (0 = untagged)' },
 ];
 const ipAdvanced: ToolField<IpInput>[] = [
   { key: 'role', label: 'Role', options: ['Data', 'Management'], hint: 'Management adds role management on SAOS10.\nData for transit or control traffic.' },
+  { key: 'ipv6LinkLocal', label: 'Static IPv6 link-local address (optional)', hint: 'Leave blank for no static override. Enter an fe80::/64 address, e.g., fe80::1234. Check the interface for its effective address and origin.' },
   { key: 'mtu', label: 'MTU (Layer3/IP)', hint: state => <>
     <p>Maximum 9700 on SAOS10; 9216 on SAOS6/8.</p>
     <p>For L2 MTU: '<code>logical-ports logical-port {Ip.isLogicalPort(state.port) ? state.port : '<PORT>'} mtu &lt;MTU&gt;</code>'</p>
@@ -45,39 +73,77 @@ const ipAdvanced: ToolField<IpInput>[] = [
   { key: 'innerVlan', label: 'QinQ inner VLAN' },
 ];
 
-const migrateIpSettings = (value: unknown) => isRecord(value) && !('role' in value) ? { ...value, role: 'Data' } : value;
+const migrateIpSettings = (value: unknown) => {
+  if (!isRecord(value)) return value;
+  const d = Ip.defaults();
+  return {
+    ...value,
+    ...(!('role' in value) ? { role: d.role } : {}),
+    ...(!('protocol' in value) || (typeof value.platform === 'string' && Ip.PLATFORMS.slice(2).includes(value.platform) && (value.protocol === 'IPv6' || value.protocol === 'IPv4 & IPv6'))
+      ? { protocol: d.protocol } : {}),
+    ...(!('ipv6Address' in value) ? { ipv6Address: d.ipv6Address } : {}),
+    ...(!('ipv6Prefix' in value) ? { ipv6Prefix: d.ipv6Prefix } : {}),
+    ...(!('ipv6LinkLocal' in value) ? { ipv6LinkLocal: d.ipv6LinkLocal } : {}),
+  };
+};
 
 export function IpBuilder() {
   const [inlineComments, setInlineComments] = useStored('l3ip-inline-comments', false, (v): v is boolean => typeof v === 'boolean');
   const [input, setInput] = useSharedSettings('l3ip-state', 'l3ip', Ip.defaults(), migrateIpSettings);
   const [mode, setMode] = useState<'basic' | 'advanced'>('basic');
   const out = Ip.generate(input);
-  const isLoopback = Number(input.prefix) === 32;
-  const updateInput = (next: IpInput) => setInput(next.platform !== input.platform && next.platform !== Ip.PLATFORMS[1]
-    ? { ...next, qinq: false } : next);
+  const hasIpv4 = input.protocol === 'IPv4' || input.protocol === 'IPv4 & IPv6';
+  const hasIpv6 = input.protocol === 'IPv6' || input.protocol === 'IPv4 & IPv6';
+  const isLoopback = hasIpv4 && hasIpv6
+    ? Number(input.prefix) === 32 && Number(input.ipv6Prefix) === 128
+    : (hasIpv4 && Number(input.prefix) === 32) || (hasIpv6 && Number(input.ipv6Prefix) === 128);
+  const updateInput = (next: IpInput) => {
+    if (next.platform !== input.platform && Ip.PLATFORMS.slice(2).includes(next.platform) && next.protocol !== 'IPv4') {
+      notify('This platform uses IPv4 in the IP interface builder. IPv6 settings are retained for SAOS10.');
+      next = { ...next, protocol: 'IPv4' };
+    }
+    setInput(next.platform !== input.platform && next.platform !== Ip.PLATFORMS[1]
+      ? { ...next, qinq: false } : next);
+  };
+  const basicFields = ipBasic.filter(field => {
+    if (!hasIpv4 && (field.key === 'address' || field.key === 'prefix')) return false;
+    if (!hasIpv6 && (field.key === 'ipv6Address' || field.key === 'ipv6Prefix')) return false;
+    if (isLoopback && (field.key === 'port' || field.key === 'vlan')) return false;
+    return true;
+  }).map(field => field.key === 'protocol' && !input.platform.startsWith('SAOS10')
+    ? { ...field, options: ['IPv4'] } : field);
   const advancedFields = ipAdvanced.filter(field => isLoopback ? field.key === 'role'
+    : field.key === 'ipv6LinkLocal' ? input.platform.startsWith('SAOS10') && hasIpv6 && input.role === 'Data'
     : field.key === 'qinq' ? input.platform === Ip.PLATFORMS[1]
     : field.key === 'innerVlan' ? input.platform === Ip.PLATFORMS[1] && input.qinq : true);
   const text = [`# ${input.platform} - ${input.name}`, ...out.config, '# Verify', ...out.show, '# Remove', ...out.remove].join('\n');
+  const xmlTabs = [
+    { id: 'config', sections: [ipXmlConfig(out)] },
+    { id: 'verify', sections: [xmlSection('Verification commands', input.platform, out.show)] },
+    { id: 'remove', sections: [ipXmlRemoval(out)] },
+  ];
   const targetPlatform = input.platform === 'SAOS10 (392x)' ? 'cn3926' : 'cn5164';
   return <>
-    <PageHead eyebrow="CONFIGURE / ROUTED SERVICES" title="IP interface creator"
+    <PageHead eyebrow="CONFIGURE / ROUTED SERVICES" title="IP interface builder"
       description="One interface. Start with the essentials, then refine VLAN encapsulation and routing."
       actions={<><button className="button" onClick={() => void shareSettings('l3ip', input)}><Share2 size={14} />Share settings</button><Segments label="Detail level" options={modeOptions} value={mode} onChange={setMode} /><ResetButton onReset={() => setInput(Ip.defaults())} /></>} />
     <div className="builder-layout"><div className="builder-form">
-      <Panel title="Interface essentials" description={isLoopback ? 'A /32 creates a loopback without a logical port, VLAN, forwarding domain or flow point.' : undefined}><FormFields input={input} fields={isLoopback ? ipBasic.filter(field => field.key !== 'port' && field.key !== 'vlan') : ipBasic} onChange={updateInput} /></Panel>
+      <Panel title="Interface essentials" description={isLoopback ? 'A /32 or /128 creates a loopback without a logical port, VLAN, forwarding domain or flow point.' : undefined}><FormFields input={input} fields={basicFields} onChange={updateInput} /></Panel>
       {mode === 'advanced' && <Panel id="ip-advanced-settings" title={isLoopback ? 'Loopback role' : 'Encapsulation & routing'}><FormFields input={input} fields={advancedFields} onChange={updateInput} advanced /></Panel>}
       <button type="button" className="text-action" aria-expanded={mode === 'advanced'} aria-controls="ip-advanced-settings"
         onClick={() => setMode(mode === 'basic' ? 'advanced' : 'basic')}>{mode === 'basic' ? 'Show' : 'Hide'} Advanced</button>
+      {mode === 'basic' && input.ipv6LinkLocal !== '' && input.platform.startsWith('SAOS10') && hasIpv6 && !isLoopback && input.role === 'Data'
+        && <p className="note">A saved advanced static link-local override is retained. Open Advanced to review it.</p>}
     </div><div className="builder-results">
       <Issues errors={out.errors} warnings={out.warnings} />
       <OutputTabs filename={`${input.name || 'interface'}-l3ip.txt`} text={text} disabled={out.errors.length > 0}
+        xmlTabs={xmlTabs}
         actions={input.platform.startsWith('SAOS10') && <button className="button button-small" disabled={out.errors.length > 0}
-          onClick={() => startConfigReview(out.config.join('\n'), 'IP interface creator', targetPlatform)}><ShieldCheck size={13} />Validate config</button>}
+          onClick={() => startConfigReview(out.config.join('\n'), 'IP interface builder', targetPlatform)}><ShieldCheck size={13} />Validate config</button>}
         inlineComments={{ enabled: inlineComments, onChange: setInlineComments }} tabs={[
         { id: 'config', label: 'Config', content: <CodeBlock title={`${isLoopback ? 'Loopback' : 'Interface'} - ${input.platform}`} lines={out.config} /> },
-        { id: 'verify', label: 'Verify', content: <CodeBlock title="Verification commands" lines={out.show} /> },
-        { id: 'remove', label: 'Remove', content: <><p className="note">{isLoopback ? 'Check that no services depend on this loopback before removing it.' : 'Check that the interface, VLAN and classifier are not shared before removing these objects.'}</p><CodeBlock title="Removal commands" lines={out.remove} /></> },
+        { id: 'verify', label: 'Verify', content: <CodeBlock title="Verification commands" lines={out.show} individualCopy copySingle /> },
+        { id: 'remove', label: 'Remove', content: <>{isLoopback && <p className="note">Check that no services depend on this loopback before removing it.</p>}<CodeBlock title="Removal commands" lines={out.remove} /></> },
       ]} />
     </div></div>
   </>;
@@ -124,7 +190,7 @@ const satReflector: ToolField<SatInput>[] = [
   { key: 'reflectorPlatform', label: 'Reflector type', options: Sat.PLATFORMS },
   { key: 'reflectorFlowPoint', label: 'Reflector Flow Point Name', hint: s => flowHelp(s.reflectorPlatform, s.vlan) },
   { key: 'reflectorPort', label: 'Reflector Client UNI Logical Port', hint: s => portHelp(s.reflectorPlatform, s.reflectorFlowPoint) },
-  { key: 'thirdParty', label: 'Generator is non-Ciena', check: true, hint: 'Changes reflector association and MAC validation. In-service testing with a non-Ciena generator is not supported by this profile.' },
+  { key: 'thirdParty', label: 'Generator is non-Ciena', check: true, hint: 'Changes reflector association and MAC validation. The workbook does not support in-service testing with a non-Ciena generator.' },
 ];
 function satEndpointFields(fields: ToolField<SatInput>[], platform: string) {
   return fields.filter(field => platform !== 'SAOS6' || !field.key.endsWith('FlowPoint'))
@@ -141,13 +207,30 @@ const satValidationFields: ToolField<SatInput>[] = [
 const satAdvanced: ToolField<SatInput>[] = [
   { key: 'kpiProfileName', label: 'KPI profile name', hint: 'Generated with this test; use a unique name.' },
   { key: 'customDuration', label: 'Custom duration (minutes)' },
-  { key: 'interval', label: 'Interval', options: ['tCompletion', 't15min', 't1hr', 't2hr', 't6hr'] },
-  { key: 'framelossStartBandwidth', label: 'Frame-loss start bandwidth', options: ['maximum-throughput', 'profile-bandwidth'] },
-  { key: 'maxSearches', label: 'Maximum bandwidth searches', hint: 'Limits bandwidth-search iterations.' },
+  { key: 'interval', label: 'Interval', options: ['tCompletion', 't15min', 't1hr', 't2hr', 't6hr'],
+    help: <><p className="mt-4">Interval sets the time between the starts of successive iterations of the selected tests.
+      tCompletion uses completion of an iteration to determine when to repeat.</p>
+      <p className="mt-4">Duration sets the maximum overall test period; Once runs the selected tests once.
+      For example, an interval of 15 minutes and a duration of 1 hour schedule repeated iterations during that hour.
+      Interval is not the sampling interval used within a test.</p></> },
+  { key: 'framelossStartBandwidth', label: 'Frame-loss start bandwidth', options: ['maximum-throughput', 'profile-bandwidth'],
+    help: <p className="mt-4">Choose the starting rate for frame-loss testing: profile-bandwidth uses the configured
+      bandwidth; maximum-throughput uses the measured throughput. The latter runs a throughput test first, even if it
+      was not selected separately.</p> },
+  { key: 'maxSearches', label: 'Maximum bandwidth searches', hint: 'Workbook default 1. Limits bandwidth-search iterations.' },
   { key: 'satMaxSearches', label: 'Maximum bandwidth searches (SAOS10)', hint: 'RFC2544 fixes this at 7; Y.1564 defaults to 16.' },
-  { key: 'maxSamples', label: 'Maximum samples (2-20)' },
-  { key: 'samplingInterval', label: 'Sampling interval (100 ms steps)' },
-  { key: 'excessBandwidth', label: 'Excess bandwidth (Mbps)' },
+  { key: 'maxSamples', label: 'Maximum samples (2-20)',
+    help: <p className="mt-4">The number of samples collected by the SAT engine for latency and packet delay variation
+      (PDV) measurements. The supported range is 2 to 20.</p> },
+  { key: 'samplingInterval', label: 'Sampling interval (100 ms steps)',
+    help: <><p className="mt-4">How long test traffic is sent before checking for loss or collecting measurements.
+      Each unit is 100 milliseconds: 10 means 1 second. This applies to tests other than outage.</p>
+      <p className="mt-4">The RFC2544 suite uses a fixed 60-second sampling interval. This setting is different from
+      the Interval between test iterations.</p></> },
+  { key: 'excessBandwidth', label: 'Excess bandwidth (Mbps)',
+    help: <p className="mt-4">Sets the rate for yellow test traffic in Mbps. Green traffic uses the separate Bandwidth
+      field. A nonzero value is needed when testing yellow or red traffic; verify the service's traffic profile and
+      available capacity.</p> },
   { key: 'emixSequence', label: 'Ethernet mix profile', options: [
     'y1564', 'y1564-v6', 'y1564-qinq-v4', 'y1564-qinq-v6', 'simple', 'simple-v6',
     'simple-qinq-v4', 'simple-qinq-v6', 'firewall', 'tcp', 'ipv6', 'ipv6-qinq',
@@ -155,15 +238,15 @@ const satAdvanced: ToolField<SatInput>[] = [
   ] },
   { key: 'customFrameMix', label: 'Frame Size Mix', render: (input, onChange) => <FrameMixField input={input} onChange={onChange} /> },
   { key: 'customEmixSize', label: 'Custom u frame size (bytes)', hint: 'The u character uses this size, subject to the generator h-frame size and platform limits.' },
-  { key: 'generatorHFrameSize', label: 'Generator h frame size (bytes)', hint: 'Leave blank to use the port default. Check platform and path MTU limits, including encapsulation.' },
-  { key: 'customPayload', label: 'Custom payload', hint: 'Example text is encoded as binary in the generated CLI.' },
+  { key: 'generatorHFrameSize', label: 'Generator h frame size (bytes)', hint: 'Leave blank to use the port default. The h limit applies to u even when h is not in the mix. Check platform and path MTU limits, including encapsulation.' },
+  { key: 'customPayload', label: 'Custom payload', hint: 'Text is quoted in CLI and encoded as base64 in NETCONF XML.' },
   { key: 'resultMode', label: 'Throughput bandwidth calculation mode', options: ['payload', 'transport'],
     hint: 'Payload uses L2 frame length; transport uses L1 frame length.' },
   { key: 'pduType', label: 'PDU type', options: ['ethernet', 'ip', 'udp-echo'] },
   { key: 'tpid', label: 'Tag protocol identifier', options: ['0x8100', '0x88a8', '0x9100'] },
   { key: 'encapType', label: 'VLAN encapsulation type', options: ['untagged', 'dot1Q', 'qinq'] },
   { key: 'sVlan', label: 'S-VLAN (QinQ)' },
-  { key: 'pcp', label: 'PCP (0-7)', hint: 'Ignored when client VLAN is 0 (untagged).' },
+  { key: 'pcp', label: 'PCP (0-7)', hint: 'Workbook default 4. Ignored when client VLAN is 0 (untagged).' },
   { key: 'color', label: 'Color', options: ['green', 'yellow', 'green-yellow', 'green-yellow-red'] },
   { key: 'priorityCodePoints', label: 'Priority code points',
     render: (input, onChange) => <SatPriorityCodePoints input={input} onChange={onChange} /> },
@@ -210,8 +293,8 @@ function FrameMixField({ input, onChange }: { input: SatInput; onChange: (input:
       <p className="mt-4">For jumbo frames, include u in a custom mix and set Custom u frame size.
         For example, bbduug with u = 9000 includes two 9000-byte frames per sequence.
         All u characters in a mix use the same size.</p>
-      <p className="mt-4">When the mix contains h, set its size in Generator h frame size, or leave
-        that field blank to use the port default.</p>
+      <p className="mt-4">When the mix contains u or h, set the generator h-frame limit in Generator h frame size,
+        or leave that field blank to use the port default. Adding h to the mix also sends an h-sized frame.</p>
       <p className="mt-4">The u size is limited by h. Check encapsulation and platform limits: some platforms allow
         at most 16 frames per mix, while others allow 32 and at most eight distinct letters. Ensure the path MTU
         accommodates the frame and any added encapsulation.</p>
@@ -374,7 +457,19 @@ function OffloadHelp({ platform }: { platform: string }) {
 export function SatBuilder() {
   const [input, setInput] = useSharedSettings('sat-state', 'sat', Sat.defaults(), migrateSatSettings);
   const [mode, setMode] = useState<'basic' | 'advanced'>(() => input.benchmarkType === 'outage' ? 'advanced' : 'basic');
+  const [copyL2, setCopyL2] = useStored('sat-copy-l2', false, (v): v is boolean => typeof v === 'boolean');
   const out = Sat.generate(input);
+  const toggleCopyL2 = (checked: boolean) => {
+    setCopyL2(checked);
+    if (!checked) return;
+    const l2 = l2SatSettings();
+    setInput({
+      ...input, generatorPlatform: 'SAOS10', reflectorPlatform: 'SAOS10', name: l2.name, vlan: l2.vlan,
+      encapType: l2.vlan === '0' ? 'untagged' : input.encapType === 'untagged' ? 'dot1Q' : input.encapType,
+      generatorPort: l2.port, reflectorPort: l2.port, generatorFlowPoint: l2.flowPoint, reflectorFlowPoint: l2.flowPoint,
+    });
+    notify(`Copied ${l2.name} settings from the L2 EVC Builder.`);
+  };
   const updateInput = (next: SatInput) => {
     let updated = next;
     if (next.encapType !== input.encapType) {
@@ -412,7 +507,7 @@ export function SatBuilder() {
     if (field.key === 'customEmixSize') return input.benchmarkType === 'y1564'
       && input.emixSequence === 'Custom' && input.customFrameMix.includes('u');
     if (field.key === 'generatorHFrameSize') return input.benchmarkType === 'y1564'
-      && input.emixSequence === 'Custom' && input.customFrameMix.includes('h');
+      && input.emixSequence === 'Custom' && /[uh]/.test(input.customFrameMix);
     if (field.key === 'maxSamples' || field.key === 'samplingInterval' || field.key === 'excessBandwidth') return input.benchmarkType !== 'outage';
     if (field.key === 'customDuration') return input.duration === 'Custom' && input.benchmarkType !== 'outage';
     if (field.key === 'reflectionLevel') return input.reflectorPlatform === 'SAOS10';
@@ -434,6 +529,25 @@ export function SatBuilder() {
     `# Remove Generator - ${input.generatorPlatform}`, ...out.generatorRemove,
     `# Remove Reflector - ${input.reflectorPlatform}`, ...out.reflectorRemove,
   ].join('\n');
+  const xmlTabs = [
+    { id: 'config', sections: [
+      satXmlGeneratorConfig(out),
+      satXmlReflectorConfig(out),
+    ] },
+    { id: 'ops', sections: [
+      satXmlGeneratorOps(out, 'Activate Generator', out.generatorOps.slice(0, activationCount)),
+      ...(input.benchmarkType === 'outage' ? [
+        satXmlGeneratorOps(out, 'Stop Outage manually before collecting statistics', out.generatorOps.slice(activationCount, activationCount + 1)),
+      ] : []),
+      satXmlGeneratorOps(out, 'Post-test verification Generator',
+        out.generatorOps.slice(activationCount + (input.benchmarkType === 'outage' ? 1 : 0))),
+      satXmlReflectorOps(out),
+    ] },
+    { id: 'remove', sections: [
+      satXmlGeneratorRemoval(out),
+      satXmlReflectorRemoval(out),
+    ] },
+  ];
   const blocks = (action: string, generator: string[], reflector: string[], individualCopy = false) => <>
     <CodeBlock title={`${action} Generator - ${input.generatorPlatform}`} lines={generator} individualCopy={individualCopy} />
     <CodeBlock title={`${action} Reflector - ${input.reflectorPlatform}`} lines={reflector} individualCopy={individualCopy} />
@@ -452,6 +566,8 @@ export function SatBuilder() {
       actions={<><button className="button" onClick={() => void shareSettings('sat', input)}><Share2 size={14} />Share settings</button><Segments label="Detail level" options={modeOptions} value={mode} onChange={setDetailLevel} /><ResetButton onReset={() => setInput(Sat.defaults())} /></>} />
     <div className="builder-layout sat-layout sat-layout-side-by-side"><div className="builder-form">
       <Panel title="Traffic & test profile" className="sat-traffic">
+        <InputField id="sat-copy-l2" check label="Copy settings from L2 EVC Builder" value={copyL2}
+          onChange={value => toggleCopyL2(value === true)} />
         <FormFields input={input} fields={[...trafficFields, ...outageFields]} onChange={updateInput} />
         <SatTestTypes input={input} mode={mode} onChange={setInput} />
         {input.benchmarkType === 'outage' && <div className="issue-error mt-5" role="alert">
@@ -474,6 +590,7 @@ export function SatBuilder() {
     </div><div className="builder-results">
       <Issues errors={out.errors} warnings={out.warnings} />
       <OutputTabs filename={`${input.name || 'sat'}-benchmark.txt`} text={text} disabled={out.errors.length > 0}
+        xmlTabs={xmlTabs}
         actions={<>{review('generator')}{review('reflector')}</>} tabs={[
         { id: 'config', label: 'Config', content: <>
           <CodeBlock title={`Configure Generator - ${input.generatorPlatform}`} lines={out.generatorConfig} />

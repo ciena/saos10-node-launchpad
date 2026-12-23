@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { defaults as ipDefaults } from '../src/generator/l3ip.js';
-import { defaults as l2Defaults } from '../src/generator/l2evc.js';
+import { legacyL2Defaults as l2Defaults, legacySatDefaults } from '../src/generator/legacy-fixtures.js';
 import { CFM_EXTRA_DEFAULTS } from '../src/generator/cfm-options.js';
 import { runBrowserChecks } from './helpers/browser.js';
 import { marked } from 'marked';
@@ -29,7 +30,7 @@ function sourceCommands(markdown) {
   return commands;
 }
 test('Guide examples use host IP placeholders and preserve default routes and OSPF area IDs', () => {
-  for (const name of ['cheatsheet.md', 'terms-f0.md', 'golden-configs.md', 'initial-login.md', '_start-here.txt']) {
+  for (const name of ['cheatsheet.md', 'terms-f0.md', 'golden-configs.md', 'initial-login.md', 'terms-workbook.md', '_start-here.txt']) {
     const text = readFileSync(new URL(`../content/${name}`, import.meta.url), 'utf8');
     const hostAddresses = (text.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) || []).filter(ip => ip !== '0.0.0.0');
     assert.deepEqual(hostAddresses, [], `${name} contains host IP examples`);
@@ -38,24 +39,47 @@ test('Guide examples use host IP placeholders and preserve default routes and OS
   assert.match(cheatsheet, /contact your IT for assistance/);
   assert.match(cheatsheet, /"XYZ#123" would be "XYZ%23123"/);
   assert.match(cheatsheet, /<IP-ADDRESS>` - I think these are optional/);
-  assert.match(cheatsheet, /sftp:\/\/<USERNAME>:<PASSWORD>@<SFTP-SERVER>\/<PATH>\/<PACKAGE-FILE>/);
-  assert.match(cheatsheet, /scp <USERNAME>@<SFTP-SERVER-IP>:<REMOTE-LICENSE-PATH> <LOCAL-LICENSE-PATH>/);
-  assert.match(cheatsheet, /static-snooping-binding <MAC-ADDRESS> <IP-ADDRESS>/);
-  assert.doesNotMatch(cheatsheet, /default SAOS10 username|config password [^<]|login = cleartext [^<]|ServerTB1|SOAMSample|my\.ciena\.com/i);
-  assert.doesNotMatch(cheatsheet, /security-name (?:cienaSecurityV1|cienaSecurityV2c|ISP1-Public|"Trap-User1")/);
-  assert.match(cheatsheet, /priv des key <PRIVACY-KEY-HEX>/);
+  assert.match(cheatsheet, /sftp:\/\/<USERNAME>:<PASSWORD>@<IP-ADDRESS>:\/<PATH>\//);
+  assert.match(cheatsheet, /sftp:\/\/<USERNAME>:XYZ%23123@<IP-ADDRESS>:\/<PATH>\//);
+  assert.match(cheatsheet, /scp <USERNAME>@<IP-ADDRESS>:\/<PATH>\/<LICENSE-FILE>\.lic/);
+  assert.match(cheatsheet, /static-snooping-binding 00:00:5e:00:53:01 <IP-ADDRESS>/);
   assert.match(cheatsheet, /ipv4 0\.0\.0\.0\/0/);
   assert.match(cheatsheet, /areas area 0\.0\.0\.0/);
-  assert.doesNotMatch(cheatsheet, /Windstream IT|Win#123|Win%23123|I think these are option\b/);
+  assert.doesNotMatch(cheatsheet, /I think these are option\b/);
+  assert.match(cheatsheet, /Do not restore factory-default passwords/);
+  for (const path of ['content/cheatsheet.md', 'reference/xlsx-export/SAOS10-Cheatsheet.values.csv',
+    'reference/xlsx-export/SAOS10-Cheatsheet.cells.json']) {
+    const text = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+    assert.match(text, /<AUTH-KEY-HEX>/);
+    assert.match(text, /<PRIVACY-KEY-HEX>/);
+    assert.match(text, /<SNMP-COMMUNITY>/);
+    assert.doesNotMatch(text, /ciena(?:Auth|Priv)Key|cienaV2cCommunity/);
+  }
   assert.match(cheatsheet, /-- Pro Tip: If modifying a MTU sizes along an ISIS span/);
 });
+test('Workbook conversion preserves the organized cheatsheet unless explicitly requested', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'snl-workbook-'));
+  try {
+    const cheatsheet = join(dir, 'cheatsheet.md');
+    const script = fileURLToPath(new URL('../scripts/xlsx_to_content.py', import.meta.url));
+    const exports = fileURLToPath(new URL('../reference/xlsx-export', import.meta.url));
+    writeFileSync(cheatsheet, 'Organized cheatsheet\n');
+    execFileSync('python3', [script, exports, dir]);
+    assert.equal(readFileSync(cheatsheet, 'utf8'), 'Organized cheatsheet\n');
+    execFileSync('python3', [script, exports, dir, '--cheatsheet']);
+    assert.notEqual(readFileSync(cheatsheet, 'utf8'), 'Organized cheatsheet\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const browser = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
 for (const width of [390, 768, 1440]) {
 test(`Offline React flows, saved drafts and visualizations at ${width}px`, { skip: !browser }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'snl-ui-flows-'));
   try {
     const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
-    const html = readFileSync(new URL(`../release/saos10-node-launchpad-v${version}.html`, import.meta.url), 'utf8');
+    const html = readFileSync(process.env.SNL_TEST_STANDALONE || new URL(`../release/saos10-node-launchpad-v${version}.html`, import.meta.url), 'utf8');
     const checks = `<script>
       const runtimeErrors = [];
       const notifications = [];
@@ -88,6 +112,10 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
         };
         const navigate = async route => {
           result.textContent = 'NAV ' + route; location.hash = '#/' + route; await tick(); await waitFor('h1');
+          expect(document.querySelector('.app-footer').textContent.includes('Ciena SAOS Node Launchpad')
+            && document.querySelector('.app-footer').textContent.includes('HTML - v${version}')
+            && !document.querySelector('.app-footer').textContent.includes('Desktop -'),
+            'Standalone footer has incorrect product branding or claims a desktop version');
           expect(!/[·←→▶◀❚]/u.test(document.title), 'Page title uses non-ASCII symbols on ' + route);
           expect(!/[·←→↔▶◀❚]/u.test(document.querySelector('#view').textContent),
             'Page content uses potentially unsupported symbols on ' + route);
@@ -95,16 +123,44 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
         };
         try {
           await waitFor('.tool-cards');
-          expect(document.querySelector('.brand').textContent.includes('SAOS10')
+          const releaseBase = 'https://github.com/ciena/saos10-node-launchpad/releases/download/v${version}/';
+          const assets = [
+            'Ciena-SAOS-Node-Launchpad-${version}-mac-arm64.dmg',
+            'Ciena-SAOS-Node-Launchpad-${version}-win-x64-portable.exe',
+            'Ciena-SAOS-Node-Launchpad-${version}-linux-x64.tar.gz',
+          ];
+          const links = [...document.querySelectorAll('#view a')].map(link => link.href);
+          if (${process.env.SNL_EXPECT_DESKTOP_LINKS === '1'}) {
+            for (const asset of assets) {
+              expect(links.includes(releaseBase + asset) && links.includes(releaseBase + asset + '.sha256'),
+                'Missing version-matched desktop bundle or checksum: ' + asset);
+            }
+            expect(links.includes(releaseBase + 'Ciena-SAOS-Node-Launchpad-Install-Instructions.txt'),
+              'Missing desktop install instructions');
+          } else {
+            expect(!links.some(link => link.startsWith(releaseBase)),
+              'Unready build advertises desktop assets');
+            expect(links.includes('https://github.com/ciena/saos10-node-launchpad/releases'),
+              'Unready build must link to the releases page');
+          }
+          expect(!document.querySelector('.app-footer').textContent.includes('SNLi'), 'Standalone overview claims a desktop version');
+          expect(document.querySelector('.brand').textContent.includes('Ciena SAOS')
             && document.querySelector('.brand').textContent.includes('Node Launchpad')
             && !document.querySelector('.product-caption')
             && document.querySelector('.app-header [aria-label="Current path"]').textContent === 'Overview'
-            && document.title.endsWith('SAOS10 Node Launchpad')
+            && document.title.endsWith('Ciena SAOS Node Launchpad')
             && !/[·←→▶◀❚]/u.test(document.title),
             'New product branding is incomplete');
-          expect(!document.querySelector('.download-html, .github-project, [aria-label="GitHub project"]'),
-            'Removed header actions are still present');
-          expect(document.documentElement.dataset.theme === 'dark' && localStorage.getItem('snl-theme') === 'dark',
+          const downloadLink = document.querySelector('.download-html');
+          expect(downloadLink.getAttribute('download').startsWith('saos10-node-launchpad-v'),
+            'Standalone download filename does not use the new brand');
+          expect(downloadLink.title === 'Download standalone HTML', 'Standalone download tooltip is missing');
+          const projectLink = document.querySelector('.download-html + a');
+          expect(projectLink?.getAttribute('aria-label') === 'GitHub project' && projectLink.querySelector('svg.lucide-github')
+            && projectLink.href === 'https://github.com/ciena/saos10-node-launchpad'
+            && projectLink.target === '_blank' && projectLink.relList.contains('noopener'),
+            'The header must link to the public GitHub project immediately after Download HTML');
+          await waitUntil(() => document.documentElement.dataset.theme === 'dark' && localStorage.getItem('snl-theme') === 'dark',
             'Legacy theme preference was not migrated');
           localStorage.setItem('tbf-cheatsheet-changelog', JSON.stringify([
             { id: 'old-activity', timestamp: '2026-10-22T10:00:00Z', preview: 'show old-activity' },
@@ -135,7 +191,7 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
               overviewButtons()[index].click(); await tick();
               const overview = document.querySelector('[data-overview="' + design + '"]');
               expect(overview && overviewButtons()[index].getAttribute('aria-pressed') === 'true', 'Overview design did not switch: ' + design);
-              expect(overview.querySelector('.overview-header .eyebrow').textContent === 'SAOS10 NODE LAUNCHPAD',
+              expect(overview.querySelector('.overview-header .eyebrow').textContent === 'CIENA SAOS NODE LAUNCHPAD',
                 'Overview heading still contains a slash');
               if (design === 'expert') expect(overview.querySelector('.tool-cards > a').getAttribute('href') === '#/l2evc',
                 'Expert Overview does not prioritize configuration tools');
@@ -146,13 +202,13 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
                 'Removed Overview caveat or tagline remains');
               expect(!overview.textContent.includes('YOUR SERVICE PATH') && !document.querySelector('.hero-map, .journey-nav'),
                 'Removed Overview content remains');
-              for (const route of ['login', 'golden', 'terms', 'l2evc', 'l3ip', 'sat', 'validate', 'cheatsheet', 'changelog', 'instructions']) {
+              for (const route of ['login', 'golden', 'terms', 'l2evc', 'l3ip', 'sat', 'validate', 'multicfg', 'cheatsheet', 'websites', 'changelog', 'instructions']) {
                 expect(overview.querySelector('a[href="#/' + route + '"]'), 'Overview omitted destination: ' + design + '/' + route);
               }
               expect(!overview.querySelector('a[href="#/design"]'), 'Visual lab still appears as a separate Overview destination');
               expect(document.documentElement.scrollWidth <= innerWidth + 1, 'Overview overflows: ' + design);
               expect(!overview.querySelector('input[type="search"], .badge'), 'Removed Overview search or badges remain: ' + design);
-              expect(overview.querySelectorAll('.tool-cards > a').length === 10, 'Overview does not show all destinations');
+              expect(overview.querySelectorAll('.tool-cards > a').length === 12, 'Overview does not show all destinations');
               expect([...overview.querySelectorAll('a[href="#/cheatsheet"]')].every(link => link.querySelector('svg.cheatsheet-lightbulb')),
                 'Overview cheatsheet does not use the selected lightbulb');
               expect(document.querySelector('#app-navigation a[href="#/cheatsheet"] svg.cheatsheet-lightbulb'),
@@ -163,13 +219,14 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           const faviconUrl = document.querySelector('link[rel="icon"]').href;
           expect(faviconUrl.startsWith('data:image/svg+xml'), 'Offline favicon is not self-contained');
           const favicon = await (await fetch(faviconUrl)).text();
-          expect(favicon.includes('stroke="#DC0000"')
-            && favicon.includes(document.querySelector('.cheatsheet-lightbulb path').getAttribute('d')),
-            'Ciena-red favicon does not match the selected lightbulb artwork');
+          expect(favicon === ${JSON.stringify(readFileSync(new URL('../src/assets/rocket.svg', import.meta.url), 'utf8'))},
+            'Offline favicon does not match the selected rocket artwork');
           await navigate('login'); await navigate('');
           expect(document.querySelector('[data-overview="expert"]'), 'Overview design did not persist across navigation');
           expect(document.querySelector('.brand img').complete && document.querySelector('.brand img').naturalWidth > 0,
             'Offline brand image is missing');
+          expect(document.querySelector('.download-html').href.split('#')[0] === location.href.split('#')[0],
+            'Offline download does not reference this HTML file');
           document.querySelector('[aria-label="Page settings"]').click(); await tick();
           const settings = document.querySelector('.settings-dialog');
           expect(settings.matches(':modal'), 'Settings gear did not open a modal');
@@ -208,6 +265,17 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             nativeInput(settings.querySelector('[aria-label="Text size"]'), String(size)); await tick();
             expect(parseFloat(getComputedStyle(document.body).fontSize) > initialFontSize, 'Text-size slider did not enlarge fonts immediately');
           }
+          const projectBackgrounds = new Set();
+          const colorSample = document.createElement('canvas').getContext('2d');
+          const rgb = color => {
+            colorSample.fillStyle = color;
+            colorSample.fillRect(0, 0, 1, 1);
+            return [...colorSample.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          };
+          const luminance = color => rgb(color).map(channel => {
+            const s = channel / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
           for (const palette of ['ciena', 'ocean', 'orchid']) {
             await changeSelect('Color scheme', palette);
             expect(document.documentElement.dataset.palette === palette, 'Palette did not apply immediately');
@@ -217,14 +285,32 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
               expect(document.documentElement.dataset.theme === theme, 'Theme did not apply immediately');
               expect(getComputedStyle(settings).backgroundColor === getComputedStyle(document.querySelector('.overview-directory-item')).backgroundColor,
                 'Settings panel does not follow appearance colors');
+              const { backgroundColor, color } = getComputedStyle(projectLink);
+              const bg = luminance(backgroundColor), fg = luminance(color);
+              expect((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) >= 3,
+                'GitHub icon lacks contrast in ' + palette + ' ' + theme);
+              for (const selector of ['.app-header', '.download-html']) {
+                const other = rgb(getComputedStyle(document.querySelector(selector)).backgroundColor);
+                expect(rgb(backgroundColor).some((channel, i) => Math.abs(channel - other[i]) >= 30),
+                  'GitHub button background blends into ' + selector + ' in ' + palette + ' ' + theme);
+              }
+              projectBackgrounds.add(backgroundColor);
               await checkOverview();
             }
           }
+          expect(projectBackgrounds.size === 6, 'The GitHub button background did not update across themes and palettes');
           await changeSelect('Reading font', 'opendyslexic');
           await document.fonts.load('16px OpenDyslexic');
           expect(document.fonts.check('16px OpenDyslexic') && getComputedStyle(document.querySelector('h1')).fontFamily.includes('OpenDyslexic'),
             'Bundled OpenDyslexic did not load offline');
           expect(settings.querySelector('.font-license').textContent.includes('SIL OPEN FONT LICENSE'), 'Font license not included');
+          const notices = [...settings.querySelectorAll('details')].find(item =>
+            item.querySelector('summary')?.textContent === 'Project and web component licenses')?.textContent || '';
+          for (const name of ['Ciena SAOS Node Launchpad', '@node-net/netconf', 'dompurify', 'lucide-react',
+            'marked', 'react-dom', 'scheduler', 'tailwindcss', 'zod']) {
+            expect(notices.includes(name), 'License notice missing for ' + name);
+          }
+          expect(notices.includes('Apache License') && notices.includes('Copyright'), 'License texts not included');
           document.querySelector('[aria-label="Close settings"]').click(); await tick();
           expect(!settings.open && localStorage.getItem('snl-font') === '"opendyslexic"'
             && localStorage.getItem('snl-text-size') === '3', 'Appearance settings did not persist');
@@ -256,26 +342,149 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
               expect(document.documentElement.scrollWidth <= innerWidth + 1, 'Page overflow on ' + route);
             }
           }
+          await navigate('instructions');
+          const incompatibleIp = { ...${JSON.stringify(ipDefaults())}, platform: 'SAOS6', protocol: 'IPv6', ipv6Address: 'fd75::1' };
+          localStorage.setItem('snl-l3ip-state', JSON.stringify(incompatibleIp));
+          await navigate('l3ip');
+          expect(document.getElementById('protocol').value === 'IPv4'
+            && [...document.getElementById('protocol').options].map(option => option.value).join('|') === 'IPv4'
+            && !document.getElementById('ipv6Address') && document.querySelector('.code-block').textContent.includes('vlan create'),
+            'Restored incompatible draft was not migrated to IPv4');
+          await navigate('instructions');
+          localStorage.removeItem('snl-l3ip-state');
           const legacyIp = ${JSON.stringify(ipDefaults())};
           delete legacyIp.role;
+          delete legacyIp.protocol;
+          delete legacyIp.ipv6Address;
+          delete legacyIp.ipv6Prefix;
+          delete legacyIp.ipv6LinkLocal;
           legacyIp.name = 'legacy-ip';
           localStorage.setItem('tbf-l3ip-state', JSON.stringify(legacyIp));
           await navigate('l3ip');
           expect(document.getElementById('name-hint').textContent === 'Used for IP-Int name, and part of FD and FP names.',
             'IP interface name helper text is incorrect');
+          expect(document.querySelector('label[for="prefix"]').textContent === 'IPv4 prefix length',
+            'IPv4 prefix length label is incorrect');
           expect(document.getElementById('name').value === 'legacy-ip'
-            && JSON.parse(localStorage.getItem('snl-l3ip-state')).role === 'Data',
+            && JSON.parse(localStorage.getItem('snl-l3ip-state')).role === 'Data'
+            && document.getElementById('protocol').value === 'IPv4'
+            && !document.getElementById('ipv6Address'),
             'Legacy IP draft was not preserved and migrated');
+          const ipProtocol = document.getElementById('protocol');
+          ipProtocol.value = 'IPv6'; ipProtocol.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          expect(!document.getElementById('address') && document.getElementById('ipv6Address')
+            && document.querySelector('.code-block').textContent.includes('ipv6 addresses'),
+            'IPv6 mode did not reveal IPv6 fields and output');
+          expect(document.getElementById('ipv6Address-hint').textContent ===
+            'Enter a global unicast address or ULA (fd00::/8), e.g., fd00:1::1. Link-local addresses use a separate SAOS setting.',
+            'IPv6 address guidance is incorrect');
+          expect(!document.getElementById('ipv6LinkLocal'), 'Static link-local field appeared in Basic mode');
+          document.querySelector('[aria-label="Detail level"] [data-mode="advanced"]').click(); await tick();
+          expect(document.getElementById('ipv6LinkLocal')?.value === ''
+            && JSON.parse(localStorage.getItem('snl-l3ip-state')).ipv6LinkLocal === '',
+            'Legacy draft did not migrate the blank link-local override');
+          nativeInput(document.getElementById('ipv6LinkLocal'), 'fe80::1234'); await tick();
+          expect(document.querySelector('.code-block').textContent.includes('ipv6 addresses link-local address fe80::1234'),
+            'Static link-local command is missing');
+          document.querySelector('[aria-label="Detail level"] [data-mode="basic"]').click(); await tick();
+          expect(!document.getElementById('ipv6LinkLocal')
+            && document.querySelector('.code-block').textContent.includes('ipv6 addresses link-local address fe80::1234')
+            && document.querySelector('.builder-form').textContent.includes('saved advanced static link-local override'),
+            'Basic mode did not retain and disclose the Advanced override');
+          document.querySelector('[aria-label="Detail level"] [data-mode="advanced"]').click(); await tick();
+          expect(document.getElementById('ipv6LinkLocal').value === 'fe80::1234', 'Advanced override was not retained');
+          nativeInput(document.getElementById('ipv6LinkLocal'), 'fd00::1'); await tick();
+          expect(document.querySelector('.builder-results').textContent.includes('fe80::/64'),
+            'Invalid link-local input did not surface a validation error');
+          nativeInput(document.getElementById('ipv6LinkLocal'), 'fe80::1234'); await tick();
+          nativeInput(document.getElementById('ipv6Prefix'), '128'); await tick();
+          expect(!document.getElementById('ipv6LinkLocal')
+            && document.querySelector('.builder-results').textContent.includes('override is not used'),
+            'Loopback did not suppress and disclose the retained override');
+          nativeInput(document.getElementById('ipv6Prefix'), '64'); await tick();
+          expect(document.getElementById('ipv6LinkLocal').value === 'fe80::1234', 'Routed interface did not restore the override');
+          const ipRole = document.getElementById('role');
+          ipRole.value = 'Management'; ipRole.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          expect(!document.getElementById('ipv6LinkLocal')
+            && document.querySelector('.builder-results').textContent.includes('override is not used'),
+            'Management role did not suppress and disclose the retained override');
+          ipRole.value = 'Data'; ipRole.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          expect(document.getElementById('ipv6LinkLocal').value === 'fe80::1234', 'Data role did not restore the override');
+          ipProtocol.value = 'IPv4'; ipProtocol.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          expect(!document.getElementById('ipv6LinkLocal')
+            && document.querySelector('.builder-results').textContent.includes('override is not used'),
+            'IPv4 mode did not suppress and disclose the retained override');
+          ipProtocol.value = 'IPv4 & IPv6'; ipProtocol.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          expect(document.getElementById('address') && document.getElementById('ipv6Address')
+            && document.querySelector('.code-block').textContent.includes('ipv4 addresses')
+            && document.querySelector('.code-block').textContent.includes('ipv6 addresses link-local address fe80::1234')
+            && JSON.parse(localStorage.getItem('snl-l3ip-state')).ipv6LinkLocal === 'fe80::1234',
+            'Dual-stack mode did not reveal both families');
+          const platformSelectIp = document.getElementById('platform');
+          for (const platform of ['SAOS6', 'SAOS8 / 6500-S (PKT/eMOTR)']) {
+            platformSelectIp.value = platform; platformSelectIp.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(ipProtocol.value === 'IPv4'
+              && [...ipProtocol.options].map(option => option.value).join('|') === 'IPv4'
+              && !document.getElementById('ipv6Address') && !document.getElementById('ipv6Prefix')
+              && !document.getElementById('ipv6LinkLocal')
+              && JSON.parse(localStorage.getItem('snl-l3ip-state')).ipv6LinkLocal === 'fe80::1234'
+              && document.querySelector('.builder-results').textContent.includes('override is not used'),
+              'Non-SAOS10 platform retained IPv6 options or lost the saved override: ' + platform);
+            platformSelectIp.value = legacyIp.platform; platformSelectIp.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect([...ipProtocol.options].map(option => option.value).join('|') === 'IPv4|IPv6|IPv4 & IPv6',
+              'SAOS10 did not restore its protocol choices');
+            ipProtocol.value = 'IPv4 & IPv6'; ipProtocol.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(document.getElementById('ipv6LinkLocal').value === 'fe80::1234',
+              'SAOS10 did not retain the IPv6 settings');
+          }
+          expect(notifications.some(message => message.includes('This platform uses IPv4')),
+            'Platform switch did not disclose the protocol change');
+          nativeInput(document.getElementById('ipv6LinkLocal'), ''); await tick();
+          document.querySelector('[aria-label="Detail level"] [data-mode="basic"]').click(); await tick();
+          ipProtocol.value = 'IPv4'; ipProtocol.dispatchEvent(new Event('change', { bubbles: true })); await tick();
           const changelogLink = document.querySelector('#app-navigation a[href="#/changelog"]');
           const instructionsLink = document.querySelector('#app-navigation a[href="#/instructions"]');
+          const websitesLink = document.querySelector('#app-navigation a[href="#/websites"]');
+          const fundamentalsLink = document.querySelector('#app-navigation a[href="#/terms"]');
+          expect(websitesLink.nextElementSibling === changelogLink, 'Websites is not immediately above Changelog');
+          expect(fundamentalsLink.nextElementSibling?.getAttribute('href') === '#/login',
+            'SAOS fundamentals is not immediately above Initial login');
           expect(changelogLink.compareDocumentPosition(instructionsLink) & Node.DOCUMENT_POSITION_FOLLOWING,
             'Instructions is not ordered below Changelog in Explore');
+          await navigate('websites');
+          const cards = [...document.querySelectorAll('[data-testid="websites"] article')];
+          await Promise.all(cards.map(card => {
+            const img = card.querySelector('img');
+            if (!img) return Promise.resolve();
+            img.loading = 'eager';
+            return img.decode();
+          }));
+          const expectedSites = [
+            ['Ciena Support Portal (myCiena)', 'https://my.ciena.com'],
+            ['SAOS 10 Node Launchpad (SNL)', 'https://ciena.github.io/saos10-node-launchpad/'],
+            ['SAOS Validator', 'https://dgwl7tykn828q.cloudfront.net/'],
+            ['SAOS Labs', 'https://ciena.github.io/saos-labs/'],
+            ['SAOS Network Facts', 'https://ciena.github.io/saos-network-facts/'],
+            ['Ansible collection ciena.saos10', 'https://github.com/ciena/ciena.saos10'],
+          ];
+          expect(cards.length === expectedSites.length && cards.every((card, i) => {
+            const link = card.querySelector('h2 a'), img = card.querySelector('img');
+            const screenshotOk = expectedSites[i][0] === 'SAOS Network Facts' ? !img
+              : img && img.src.startsWith('data:image/webp;base64,') && img.complete && img.naturalWidth > 0;
+            return link.textContent.trim() === expectedSites[i][0] && link.getAttribute('href') === expectedSites[i][1]
+              && screenshotOk;
+          }), 'Website listings or offline screenshots are missing');
+          const siteLinks = [...document.querySelectorAll('[data-testid="websites"] a')];
+          expect(siteLinks.every(link => link.target === '_blank' && link.relList.contains('noopener')
+            && link.relList.contains('noreferrer')), 'Website links do not open safely in a new tab');
+          for (const href of ['https://github.com/ciena/saos10-node-launchpad', 'https://github.com/ciena/saos-labs',
+            'https://github.com/ciena/saos-network-facts', 'https://github.com/ciena/ciena.saos8', 'https://github.com/ciena/ciena.saos6']) {
+            expect(siteLinks.some(link => link.getAttribute('href') === href), 'Missing related link: ' + href);
+          }
+          expect(document.documentElement.scrollWidth <= innerWidth + 1, 'Websites page overflows');
           await navigate('instructions');
-          expect(document.querySelector('#view').textContent.includes('The app generates configuration text')
-            && document.querySelector('#view').textContent.includes('does not connect to, configure, or control a device'),
+          expect(document.querySelector('#view').textContent.includes('Launchpad generates and reviews configuration text'),
             'Instructions page does not include README guidance for AI assistants');
-          expect(document.querySelector('.prose a[href="https://github.com/ciena/saos10-node-launchpad/blob/main/LICENSE"]'),
-            'Instructions do not link to the project license');
           await navigate('l3ip');
           expect(!document.querySelector('.profile-manager'), 'Saved profile panel should be removed');
           expect(/built \\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.app-footer').textContent) && !document.querySelector('.age-notice'),
@@ -349,14 +558,150 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           releaseSelect.dispatchEvent(new Event('change', { bubbles: true })); await tick();
           expect(platformSelect.value === 'cn5164' && document.querySelector('h1').textContent === 'Config Validator',
             'Config Validator did not restore the matching target or renamed page title');
-          const reviewText = document.querySelector('#view').textContent;
-          expect(reviewText.includes('Remote validation is not configured in this build')
-            && reviewText.includes('No configuration is sent')
-            && reviewText.includes('does not prove that the feature works'),
-            'Unconfigured remote validation is not clearly disclosed');
-          const validationButton = [...document.querySelectorAll('button')].find(button =>
-            button.textContent.includes('Online validation unavailable'));
-          expect(validationButton?.disabled, 'Remote validation must stay disabled without an approved endpoint');
+          expect(document.querySelector('#view').textContent.includes('only after you select')
+            && document.querySelector('#view').textContent.includes('does not prove that the feature works'),
+            'Remote-data disclosure or evidence limitations are missing');
+          const validationCalls = [];
+          const nativeFetch = window.fetch.bind(window);
+          window.fetch = async (url, options) => {
+            if (!String(url).includes('cloudfront.net/mcp')) return nativeFetch(url, options);
+            const request = JSON.parse(options.body);
+            validationCalls.push(request);
+            if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+            const rpcResult = request.method === 'tools/call'
+              ? { structuredContent: { result: { valid: true, message: 'Mock validation passed.', details: [] } } }
+              : { protocolVersion: '2025-06-18' };
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: rpcResult }), {
+              headers: { 'content-type': 'application/json', 'x-app-version': 'test' },
+            });
+          };
+          [...document.querySelectorAll('button')].find(button => button.textContent.includes('Review with SAOS Translator')).click();
+          await waitUntil(() => document.querySelector('.validation-pass'), 'Translator validation result was not displayed');
+          expect(validationCalls.map(call => call.method).join('|') === 'initialize|notifications/initialized|tools/call'
+            && validationCalls[2].params.arguments.platform === 'cn5164'
+            && validationCalls[2].params.arguments.saos_version === '10_12_00_0228'
+            && validationCalls[2].params.arguments.cli.includes('browser-ip'),
+            'Translator request omitted its release, platform or generated CLI');
+          expect(document.querySelector('.evidence-classes').textContent.includes('Unclassified')
+            && document.querySelector('.evidence-classes').textContent.includes('No device or lab was contacted'),
+            'Validation result overstates hardware support evidence');
+          const priorCli = 'maintenance-domain md3 name-type character-string name md3 md-level 3 mhf-creation none id-permission chassis';
+          nativeInput(document.querySelector('#review-prior-cli'), priorCli); await tick();
+          expect(!document.querySelector('.validation-pass'), 'Editing prior state retained a stale validation result');
+          window.fetch = async (url, options) => {
+            const request = JSON.parse(options.body);
+            validationCalls.push(request);
+            if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+            const rpcResult = request.method === 'tools/call'
+              ? { structuredContent: { result: { valid: true, details: [], prior: [{ index: 0, errors: 2 }] } } }
+              : { protocolVersion: '2025-06-18' };
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: rpcResult }), {
+              headers: { 'content-type': 'application/json' },
+            });
+          };
+          [...document.querySelectorAll('button')].find(button => button.textContent.includes('Review with SAOS Translator')).click();
+          await waitUntil(() => document.querySelector('.issue-error'), 'Prior configuration errors were not displayed');
+          expect(validationCalls.at(-1).params.arguments.prior[0].text === priorCli
+            && document.querySelector('#view').textContent.includes('Prior configuration: 2 validation errors')
+            && !document.querySelector('.validation-pass'),
+            'Prior CLI was not sent, or prior errors were treated as a pass');
+          const previewButton = () => [...document.querySelectorAll('button')]
+            .find(button => button.textContent.includes('Preview NETCONF XML'));
+          const previewCalls = [];
+          let parityAvailable = false;
+          let releaseConversion;
+          window.fetch = async (url, options) => {
+            const request = JSON.parse(options.body); previewCalls.push(request);
+            if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+            let rpcResult = request.method === 'initialize' ? { serverInfo: { version: '4.3.0' } } : {};
+            if (request.method === 'tools/list') rpcResult = { tools: [{ name: 'convert_cli',
+              inputSchema: { properties: parityAvailable ? { require_pivot_parity: { type: 'boolean' } } : {} } }] };
+            if (request.method === 'tools/call') {
+              await new Promise(resolve => { releaseConversion = resolve; });
+              rpcResult = { structuredContent: {
+                ok: true, data: '<config><example/></config>',
+                validation: { valid: false, message: 'Missing prior', details: [{ severity: 'error', message: 'Missing prior' }] },
+              } };
+            }
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: rpcResult }), {
+              headers: { 'content-type': 'application/json' },
+            });
+          };
+          previewButton().click();
+          await waitUntil(() => document.querySelector('.issue-error')?.textContent.includes('does not advertise'),
+            'Unsupported converter was not blocked');
+          expect(!previewCalls.some(call => call.method === 'tools/call')
+            && !previewCalls.some(call => JSON.stringify(call).includes('browser-ip')),
+            'Unsupported converter received configuration');
+          parityAvailable = true;
+          previewButton().click();
+          await waitUntil(() => releaseConversion, 'Preview conversion did not begin');
+          expect(document.querySelector('#review-cli').disabled && document.querySelector('#review-prior-cli').disabled
+            && [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Clear').disabled,
+            'Inputs remained editable during XML conversion');
+          releaseConversion();
+          await waitUntil(() => document.querySelector('[aria-label="Experimental XML preview"]'), 'XML preview missing');
+          const conversion = previewCalls.find(call => call.method === 'tools/call');
+          expect(conversion.params.arguments.require_pivot_parity === true
+            && conversion.params.arguments.convert_to === 'xml'
+            && conversion.params.arguments.cli.includes('browser-ip') && !('prior' in conversion.params.arguments),
+            'XML preview omitted the gate or sent prior state');
+          expect(document.querySelector('[aria-label="Experimental XML preview"]').textContent === '<config><example/></config>'
+            && document.querySelector('#view').textContent.includes('Preview only: do not apply')
+            && document.querySelector('#view').textContent.includes('errors reported')
+            && document.querySelector('#view').textContent.includes('Translator version: 4.3.0')
+            && !document.querySelector('.validation-pass'),
+            'XML preview or its safety and validation warnings are incorrect');
+          nativeInput(document.querySelector('#review-prior-cli'), priorCli + '\\n'); await tick();
+          expect(!document.querySelector('[aria-label="Experimental XML preview"]'), 'Editing prior retained a stale preview');
+          let sessionDeletes = 0;
+          let waitingForList = false;
+          let cancelDuringList = false;
+          window.fetch = async (url, options) => {
+            if (options.method === 'DELETE') {
+              sessionDeletes++;
+              expect(options.headers['mcp-session-id'] === 'browser-session' && !options.signal.aborted,
+                'Session cleanup did not use an independent signal and the correct session');
+              return new Response(null, { status: cancelDuringList ? 500 : 405 });
+            }
+            const request = JSON.parse(options.body);
+            if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+            if (request.method === 'tools/list' && cancelDuringList) {
+              waitingForList = true;
+              return new Promise((resolve, reject) => {
+                options.signal.addEventListener('abort', () => reject(new DOMException('Request aborted', 'AbortError')), { once: true });
+              });
+            }
+            const rpcResult = request.method === 'tools/list' ? { tools: [{ name: 'convert_cli',
+              inputSchema: { properties: { require_pivot_parity: { type: 'boolean' } } } }] }
+              : request.method === 'tools/call' ? { structuredContent: {
+                ok: true, data: '<config/>', validation: { valid: true },
+              } } : {};
+            return new Response(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: rpcResult }), {
+              headers: { 'content-type': 'application/json', 'mcp-session-id': 'browser-session' },
+            });
+          };
+          previewButton().click();
+          await waitUntil(() => document.querySelector('#view').textContent.includes('does not allow explicit session termination'),
+            'Session termination warning was not displayed');
+          expect(sessionDeletes === 1 && document.querySelector('[aria-label="Experimental XML preview"]'),
+            'A 405 session termination warning discarded the preview or skipped cleanup');
+          cancelDuringList = true;
+          previewButton().click();
+          await waitUntil(() => waitingForList, 'Cancellable preview did not start');
+          [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancel').click();
+          await waitUntil(() => document.querySelector('#view').textContent.includes('session closure is unconfirmed'),
+            'Cancellation hid session cleanup failure');
+          expect(sessionDeletes === 2 && !document.querySelector('[aria-label="Experimental XML preview"]'),
+            'Cancelled preview retained stale output or skipped cleanup');
+          window.fetch = async () => { throw new TypeError('Failed to fetch'); };
+          [...document.querySelectorAll('button')].find(button => button.textContent.includes('Review with SAOS Translator')).click();
+          await waitUntil(() => document.querySelector('.issue-error')?.textContent.includes('CORS origin "null"'),
+            'Translator failure was not displayed');
+          expect(document.querySelector('.issue-error').textContent.includes('CORS origin "null"')
+            && document.querySelector('.issue-error').textContent.includes('https://dgwl7tykn828q.cloudfront.net/')
+            && !document.querySelector('.validation-pass'), 'Local validation failure lacks actionable guidance or retains a stale pass');
+          window.fetch = nativeFetch;
           await navigate('sat'); await navigate('l3ip');
           expect(document.getElementById('name').value === 'browser-ip', 'IP input was not preserved');
           document.querySelector('[aria-label="Detail level"] [data-mode="advanced"]').click(); await tick();
@@ -387,6 +732,43 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           expect(notifications.some(message => message.includes('Removed unsupported DMM/SLM MAC targets')),
             'Saved MAC-target migration was silent');
           {
+            expect(![...document.querySelectorAll('summary')].some(item => item.textContent === 'Draft EVC object structure'),
+              'Removed draft structure is still displayed');
+            const cfm = document.getElementById('l2-cfm-enabled');
+            cfm.click(); await tick();
+            const device = document.getElementById('l2-device');
+            device.value = '392x'; device.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(![...document.querySelectorAll('summary')].some(item => item.textContent === 'Draft EVC object structure')
+              && ![...document.querySelectorAll('summary')].some(item => item.textContent.includes('Candidate checks')),
+              'Valid candidate without a snapshot showed unnecessary checks or draft structure');
+            document.querySelector('[aria-label="Detail level"] [data-mode="advanced"]').click(); await tick();
+            const map = document.getElementById('l2-left-frameToCos');
+            nativeInput(map, 'test-map'); await tick();
+            expect(![...document.querySelectorAll('summary')].some(item => item.textContent.includes('Candidate checks')),
+              'A valid 392x frame-to-CoS selection blocked the device candidate');
+            const fixed = document.getElementById('l2-left-fixedCos');
+            fixed.value = '3'; fixed.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            fixed.value = '(disabled)'; fixed.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            nativeInput(map, ''); await tick();
+            expect(![...document.querySelectorAll('summary')].some(item => item.textContent.includes('Candidate checks')),
+              'Clearing the omitted selection did not restore the device candidate');
+            const ingress = document.getElementById('l2-left-ingressOp');
+            const tpid = document.getElementById('l2-left-ingressTpid');
+            ingress.value = 'stamp-vid-value'; ingress.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            tpid.value = 'tpid-88a8'; tpid.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            tpid.value = 'tpid-8100'; tpid.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            ingress.value = ''; ingress.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            device.value = savedOam.device; device.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            fixed.value = '3'; fixed.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            nativeInput(map, 'test-map'); await tick();
+            expect(document.body.textContent.includes('fixed CoS and a custom frame-to-CoS map cannot both be applied'),
+              'A conflicting 3984 fixed CoS and custom map did not surface');
+            nativeInput(map, ''); await tick();
+            fixed.value = '(disabled)'; fixed.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            document.querySelector('[aria-label="Detail level"] [data-mode="basic"]').click(); await tick();
+            cfm.click(); await tick();
+          }
+          {
             const header = document.querySelector('.page-heading');
             const controls = header.lastElementChild;
             const share = [...controls.querySelectorAll('button')].find(button => button.textContent === 'Share settings');
@@ -412,6 +794,46 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           }
           nativeInput(document.getElementById('l2-serviceName'), 'browser-l2'); await tick();
           expect(document.querySelector('.code-block').textContent.includes('browser-l2'), 'L2 commands did not update');
+          {
+            const rightPort = document.getElementById('l2-right-port');
+            rightPort.value = '1'; rightPort.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(document.querySelector('[role="alert"]')?.textContent.includes('same flow-point name')
+              && [...document.querySelectorAll('button')].find(button => button.textContent === 'Validate config').disabled,
+              'Duplicate flow-point name was not blocked');
+            rightPort.value = '2'; rightPort.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            const device = document.getElementById('l2-device');
+            device.value = '392x'; device.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            nativeInput(document.getElementById('l2-fdSvlan'), '4095'); await tick();
+            expect(document.querySelector('[role="alert"]')?.textContent.includes('whole VLAN ID from 1-4094')
+              && [...document.querySelectorAll('button')].find(button => button.textContent === 'Validate config').disabled,
+              'Invalid FD VLAN was not blocked');
+            nativeInput(document.getElementById('l2-fdSvlan'), '83'); await tick();
+            device.value = savedOam.device; device.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          }
+          {
+            const validateButton = [...document.querySelectorAll('button')].find(button => button.textContent === 'Validate config');
+            expect(validateButton && !validateButton.disabled, 'L2 configuration could not be sent to review');
+            validateButton.click(); await waitFor('#review-platform');
+            const platform = document.getElementById('review-platform');
+            const buttons = [...document.querySelectorAll('button')];
+            const validate = buttons.find(button => button.textContent === 'Review with SAOS Translator');
+            const preview = buttons.find(button => button.textContent === 'Preview NETCONF XML (experimental)');
+            expect(platform.value === '' && validate.disabled && preview.disabled,
+              'Ambiguous EVC device group must not default to a translator platform');
+            const release = document.getElementById('review-release');
+            release.value = '10_11_01_0248'; release.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(platform.value === '' && validate.disabled && preview.disabled,
+              'Changing release selected an unconfirmed platform');
+            platform.value = 'cn3984'; platform.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(platform.value === 'cn3984' && !validate.disabled && !preview.disabled,
+              'Selecting the actual platform did not enable review');
+            release.value = '10_12_00_0228'; release.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            platform.value = 'cn3926'; platform.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            release.value = '10_11_01_0248'; release.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+            expect(platform.value === '' && validate.disabled && preview.disabled,
+              'Unavailable EVC platform was silently replaced when release changed');
+            await navigate('l2evc'); await tick();
+          }
           {
             const left = document.getElementById('l2-left-vlan'), right = document.getElementById('l2-right-vlan');
             const help = document.getElementById(left.getAttribute('aria-describedby')).querySelector('details');
@@ -505,6 +927,30 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             device.dispatchEvent(new Event('change', { bubbles: true })); await tick();
             expect(!document.getElementById('l2-device-hint'), '392x Device Type description remains on another platform');
           }
+          {
+            const left = document.getElementById('l2-left-ingressOp');
+            const right = document.getElementById('l2-right-ingressOp');
+            const savedLeft = left.value, savedRight = right.value;
+            const savedVlan = JSON.parse(localStorage.getItem('snl-l2evc-state')).fdSvlan;
+            const select = async (field, value) => { field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); await tick(); };
+            await select(left, 'no-op'); await select(right, 'no-op');
+            expect(!document.getElementById('l2-fdSvlan'), 'Unused non-392x ingress VLAN is visible');
+            await select(left, 'push-vid');
+            const vlan = document.getElementById('l2-fdSvlan');
+            expect(vlan && document.querySelector('label[for="l2-fdSvlan"]').textContent === 'Ingress transform VLAN'
+              && document.getElementById('l2-fdSvlan-hint').textContent.includes('both endpoints'),
+              'Non-392x ingress VLAN input or its shared scope is missing');
+            nativeInput(vlan, '321'); await tick();
+            expect(document.querySelector('.output-panel').textContent.includes('push-vid 321'),
+              'Edited ingress VLAN did not reach generated CLI');
+            await select(right, 'stamp-vid-value'); await select(left, 'no-op');
+            expect(document.getElementById('l2-fdSvlan')?.value === '321', 'Right ingress stamp lost the shared VLAN');
+            await select(right, 'no-op');
+            expect(!document.getElementById('l2-fdSvlan'), 'Ingress VLAN remains visible when neither endpoint uses it');
+            await select(left, 'push-vid');
+            nativeInput(document.getElementById('l2-fdSvlan'), savedVlan); await tick();
+            await select(left, savedLeft); await select(right, savedRight);
+          }
           const oamToggle = document.getElementById('l2-cfm-enabled');
           if (!oamToggle.checked) { oamToggle.click(); await tick(); }
           for (const [id, expected] of [
@@ -514,6 +960,19 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             const hint = document.getElementById(id);
             expect(hint.textContent.includes(expected) && hint.querySelector('strong u')?.textContent === expected,
               'Service OAM far-end MEP reference is not bold and underlined: ' + expected);
+          }
+          {
+            const dmm = document.getElementById('l2-cfm-dmm');
+            const slm = document.getElementById('l2-cfm-slm');
+            const saved = document.getElementById('l2-cfm-remoteMep').value;
+            dmm.click(); slm.click(); await tick();
+            expect(!document.getElementById('l2-cfm-remoteMep')
+              && document.body.textContent.includes('Remote MEPs are discovered by CCM'),
+              'CCM-only remote MEP ID remains editable or its discovery notice is missing');
+            dmm.click(); await tick();
+            expect(document.getElementById('l2-cfm-remoteMep')?.value === saved,
+              'Enabling a measurement did not restore the remote MEP ID');
+            slm.click(); await tick();
           }
           for (const [id, count] of [['l2-serviceType-hint', 3], ['l2-left-role-hint', 2], ['l2-right-role-hint', 2]]) {
             const hint = document.getElementById(id);
@@ -547,10 +1006,41 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             toggle.click(); await tick();
             expect(toggle.textContent === 'Hide Very Advanced' && toggle.getAttribute('aria-expanded') === 'true' && document.getElementById('l2-cfm-dmmMeasurementInterval').value === '15'
               && document.getElementById('l2-cfm-slmFlrMeasurements').value === '10', 'Very advanced defaults differ from generated settings');
+            const mdId = document.getElementById('l2-cfm-mdId');
+            const savedMdId = mdId.value;
+            nativeInput(mdId, 'customer-md'); await tick();
+            expect(document.querySelector('.issues')?.textContent.includes('Specify an MD level')
+              && !document.getElementById('view').textContent.includes('SNL Interactive does not configure those settings'),
+              'CLI setup error missing or device guidance shown');
+            nativeInput(mdId, savedMdId); await tick();
             expect(!document.getElementById('l2-cfm-lossResponder') && !document.getElementById('l2-cfm-slmResponder')
               && !document.getElementById('l2-cfm-delayResponder'), 'Read-only responder states are still offered as configuration');
             expect(!document.getElementById('l2-cfm-dmmRemoteMac') && !document.getElementById('l2-cfm-slmRemoteMac')
               && document.getElementById('l2-cfm-staticRemoteMac'), 'MAC-target removal changed static remote MEP configuration');
+            expect(!document.getElementById('l2-cfm-staticRemoteAdmin'), 'Static remote admin is shown without a MAC');
+            const remoteMac = document.getElementById('l2-cfm-staticRemoteMac');
+            const dmm = document.getElementById('l2-cfm-dmm');
+            const slm = document.getElementById('l2-cfm-slm');
+            dmm.click(); slm.click(); await tick();
+            nativeInput(remoteMac, '02:00:00:00:00:09'); await tick();
+            expect(document.getElementById('l2-cfm-staticRemoteAdmin') && document.getElementById('l2-cfm-remoteMep'),
+              'Static remote admin or remote MEP ID is missing with a MAC');
+            nativeInput(remoteMac, ''); await tick();
+            expect(!document.getElementById('l2-cfm-staticRemoteAdmin') && !document.getElementById('l2-cfm-remoteMep'),
+              'Static remote controls remained visible after clearing MAC');
+            dmm.click(); slm.click(); await tick();
+            for (const kind of ['dmm', 'slm']) {
+              const interval = document.getElementById('l2-cfm-' + kind + 'Interval');
+              const original = interval.value;
+              const override = document.getElementById('l2-cfm-' + kind + 'MessagePeriod');
+              nativeInput(override, '1000'); await tick();
+              expect(!document.getElementById('l2-cfm-' + kind + 'Interval')
+                && document.body.textContent.includes(kind.toUpperCase() + ' interval is overridden'),
+                'Message period override did not hide and explain the unused interval');
+              nativeInput(override, ''); await tick();
+              expect(document.getElementById('l2-cfm-' + kind + 'Interval')?.value === original,
+                'Clearing the override did not restore the interval selection');
+            }
             expect([...document.getElementById('l2-cfm-mdPermission').options].some(o => o.value === 'chassis-manage')
               && ![...document.getElementById('l2-cfm-mdPermission').options].some(o => o.value === 'defer'),
               'MD permission options do not match SAOS hardware syntax');
@@ -933,11 +1423,12 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           const loginSections = [...document.querySelectorAll('.prose details.login-section')];
           expect(loginSections.length > 4 && loginSections.every(node => !node.open), 'Initial Login sections are not all collapsed by default');
           const loginHeadingsWithoutCopy = [
+            'Default Login and Console',
             'Console Cable Type and Terminal Settings, per platform', 'Console Cable Notes', 'No Console/USB Cable?',
             '[392x] Initial IP Configs for Management',
             '[393x, 394x, 398x, 51xx, 81xx] Initial IP Configs for Management',
           ];
-          expect(loginSections.filter(node => loginHeadingsWithoutCopy.includes(node.querySelector(':scope > summary').firstChild.textContent)).length === 5
+          expect(loginSections.filter(node => loginHeadingsWithoutCopy.includes(node.querySelector(':scope > summary').firstChild.textContent)).length === 6
             && !document.querySelector('.prose button.copy') && loginSections.every(node => {
               const summary = node.querySelector(':scope > summary');
               return loginHeadingsWithoutCopy.includes(summary.firstChild.textContent)
@@ -966,6 +1457,19 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             'VLAN fill-in value should follow the port value');
           expect(loginPlaceholderNames.includes('<IP-ADDRESS>') && !loginPlaceholderNames.includes('<IPV4-ADDRESS>'),
             'Initial Login address placeholders are not consolidated');
+          const prefix = document.getElementById('login-prefix-length');
+          expect(prefix && prefix.options.length === 26 && prefix.options[1].textContent === '/8'
+            && prefix.options[25].textContent === '/32', 'Prefix choices are incorrect');
+          prefix.value = '24'; prefix.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+          expect(initialIp.every(node => node.textContent.includes('prefix-length 24')), 'Prefix value was not applied');
+          for (const section of initialIp) {
+            const inband = [...section.querySelectorAll(':scope > details .command-list > li')]
+              .map(item => item.textContent).join('\\n');
+            expect(inband.indexOf('fps fp remote-fp') < inband.indexOf('ping ip dest')
+              && inband.indexOf('ping ip dest') < inband.indexOf('rib vrf default')
+              && inband.includes('exit\\n# WARNING') && inband.includes('conf\\nrib vrf default'),
+            'Inband gateway test or command order is incorrect');
+          }
           expect(!initialIp[1].textContent.split('\\n').some(line => line.trim() === '#'),
             'Standalone # remains in 393x+ management config');
           nativeInput(placeholder, 'browser-value'); await tick();
@@ -1025,20 +1529,18 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           expect([...document.querySelectorAll('.field-note-section')].every(section =>
             section.querySelectorAll('.guide-section-block').length <= 1 && !section.querySelector('.command-list')),
           'Golden Config section has multiple code blocks');
-          const navigationGuidance = includeTitle => [...document.querySelectorAll('input[type="checkbox"]')]
-            .find(input => input.getAttribute('aria-label') === 'Include ' + includeTitle)
-            .closest('.field-note-section');
-          const modeGuidance = navigationGuidance('Going into "config" mode and exiting');
-          expect(!modeGuidance.querySelector('pre') && modeGuidance.querySelector('.prose p')?.textContent.startsWith('Select this'),
+          const modeGuidance = [...document.querySelectorAll('.field-note-section')].find(section =>
+            section.querySelector('h2')?.textContent === 'Going into "config" mode and exiting');
+          expect(!modeGuidance.querySelector('input, button, pre') && modeGuidance.querySelector('.prose p')?.textContent.startsWith('Combined configurations'),
             'Description-only Golden Config is still a commented code block');
           const manualBlock = document.querySelector('[aria-label="Include Timing - Manual"]').closest('.field-note-section')
             .querySelector('.guide-section-block');
           expect(manualBlock.textContent.includes('system set clock ' + manualDate + '\\n# ^^^ exit out of config')
             && manualBlock.textContent.startsWith('# If NTP is not available'), 'Manual clock descriptions are not safe comments');
           expect(!document.querySelector('.prose button.copy')
-            && document.querySelectorAll('.field-note-heading button svg').length === goldenSections.length,
+            && document.querySelectorAll('.field-note-heading button svg').length === goldenSections.length - 1,
             'Golden configs still have per-block copy controls or missing icons');
-          expect(document.querySelectorAll('input[type="checkbox"][aria-label^="Include "]').length === goldenSections.length,
+          expect(document.querySelectorAll('input[type="checkbox"][aria-label^="Include "]').length === goldenSections.length - 1,
             'Not every golden config section has a checkbox');
           expect([...document.querySelectorAll('input[aria-label^="Include "]')].every(input =>
             input.parentElement.classList.contains('field-note-heading') && input.nextElementSibling.tagName === 'H2'),
@@ -1057,7 +1559,6 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             'IP-BFD profiles or the pre-10.9.0 MTU section are still golden configs');
           expect(include('QoS Bandwidth Calculation Mode')?.closest('.field-note-section').textContent.includes('only calc Ethernet Payload'),
             'QoS bandwidth calculation is not its own section with its description');
-          include('Going into "config" mode and exiting').click(); await tick();
           const offloadTitle = '3926/3928 Offload Port Preparation';
           const offloadSection = document.querySelector('[aria-label="Include ' + offloadTitle + '"]').closest('.field-note-section');
           expect(offloadSection.querySelector('.guide-section-description').textContent.startsWith('For 3926 and 3928')
@@ -1080,7 +1581,8 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           expect(capturedName === 'saos10-golden-config.txt', 'Combined config download not triggered');
           const goldenText = await capturedBlob.text();
           expect(goldenText.includes('# System Hostname\\n\\nsystem config hostname customer-nid'), 'Header or filled command missing from download');
-          expect(goldenText.includes('# SSH Session Inactivity Timer\\n\\nsystem ssh-server config timeout 600'), 'Second selected section missing');
+          expect(goldenText.includes('# SSH Session Inactivity Timer') && goldenText.includes('system ssh-server config timeout 600'), 'Second selected section missing');
+          expect(goldenText.includes('# Default SSH timeout is set to "0" (none).'), 'SSH timeout default descriptor missing');
           expect(goldenText.indexOf('# System Hostname') < goldenText.indexOf('# SSH Session Inactivity Timer'), 'Download follows click order, not page order');
           expect(!goldenText.includes('motd-banner') && !goldenText.includes('snmp agent'), 'Unselected commands leaked into download');
           expect(goldenText.startsWith('config\\n') && goldenText.endsWith('\\nexit\\n')
@@ -1092,11 +1594,6 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             'Flow-point placeholder changed in the plain-text download');
           [...document.querySelectorAll('button')].find(button => button.textContent === 'Clear selection').click(); await tick();
           expect(goldenDownload.disabled && !document.querySelector('input[aria-label^="Include "]:checked'), 'Clear selection failed');
-          include('Going into "config" mode and exiting').click(); await tick();
-          expect(document.querySelector('.panel pre').textContent.includes('# config')
-            && !document.querySelector('.panel pre').textContent.startsWith('config'),
-            'Config mode selected alone should remain a commented example');
-          [...document.querySelectorAll('button')].find(button => button.textContent === 'Clear selection').click(); await tick();
           include('Timing - NTP').click(); await tick();
           include('System Hostname').click(); await tick();
           include('Timing - Manual').click(); await tick();
@@ -1105,6 +1602,10 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           expect(document.querySelector('.panel details pre').textContent.includes('system ntp admin-state disabled')
             && !document.querySelector('.panel details pre').textContent.includes('system ntp admin-state enabled'),
           'Manual timing selection still downloads NTP configuration');
+          const manualCombined = document.querySelector('.panel details pre').textContent;
+          expect(manualCombined.indexOf('system set clock 2027-01-15T22:25:01Z') < manualCombined.lastIndexOf('config')
+            && manualCombined.lastIndexOf('config') < manualCombined.lastIndexOf('exit'),
+            'Manual clock does not return to configuration mode before final exit: ' + manualCombined);
           include('Timing - NTP').click(); await tick();
           expect(include('Timing - NTP').checked && !include('Timing - Manual').checked
             && !document.querySelector('.panel details pre').textContent.includes('system ntp admin-state disabled'),
@@ -1119,6 +1620,21 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           const ntpLabel = [...document.querySelectorAll('.placeholder-panel label')].find(label => label.textContent === '<NTP-SERVER-IP>');
           nativeInput(document.getElementById(ntpLabel.htmlFor), '192.0.2.1'); await tick();
           expect(!goldenDownload.disabled, 'Placeholders in commented guidance incorrectly block download');
+          include('License Server').click(); await tick();
+          const activeLabel = [...document.querySelectorAll('.placeholder-panel label')].find(label => label.textContent === '<ACTIVE-LICENSE-SERVER-IP-ADDRESS>');
+          const backupLabel = [...document.querySelectorAll('.placeholder-panel label')].find(label => label.textContent === '<BACKUP-LICENSE-SERVER-IP-ADDRESS>');
+          nativeInput(document.getElementById(activeLabel.htmlFor), '192.0.2.10'); await tick();
+          const backupCommand = '# license-management-config license-server-config <BACKUP-LICENSE-SERVER-IP-ADDRESS> backup true primary-server 192.0.2.10';
+          expect(document.querySelector('[aria-label="Include License Server"]').closest('.field-note-section').textContent.includes(backupCommand)
+            && document.querySelector('.panel details pre').textContent.includes(backupCommand), 'Blank backup server was not commented consistently');
+          nativeInput(document.getElementById(backupLabel.htmlFor), '192.0.2.11'); await tick();
+          expect(!document.querySelector('.panel details pre').textContent.includes('# license-management-config license-server-config 192.0.2.11')
+            && document.querySelector('.panel details pre').textContent.includes('license-management-config license-server-config 192.0.2.11 backup true'),
+            'Filled backup server was not restored');
+          include('Trial License Activation').click(); await tick();
+          expect(include('Trial License Activation').checked && !include('License Server').checked, 'Licensing selections are not exclusive');
+          include('License Server').click(); await tick();
+          expect(include('License Server').checked && !include('Trial License Activation').checked, 'Licensing exclusivity is not symmetric');
           const cfmGlobal = document.querySelector('[aria-label="Include CFM Global Configuration"]').closest('.field-note-section');
           expect(cfmGlobal.textContent.includes('NOTE: Required before creating L2 Service with Service OAM (CCM, DMM, SLM)')
             && !cfmGlobal.textContent.includes('Navigator/MCP'), 'Service OAM prerequisite description did not change');
@@ -1127,10 +1643,14 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           await navigate('terms');
           expect(!document.querySelector('.placeholder-panel'), 'Fundamentals still shows fill-in values');
           expect(!document.querySelector('.prose button'), 'Fundamentals still shows Copy buttons');
-          expect(!document.querySelector('[aria-label="Fundamentals source"]')
-            && document.querySelector('#view').textContent.includes('ciena/saos-labs')
+          const fundamentalsBullet = document.querySelector('.prose ul li');
+          expect(fundamentalsBullet && getComputedStyle(fundamentalsBullet).listStyleType === 'disc',
+            'Fundamentals prose bullet was removed');
+          expect(document.querySelector('[aria-label="Fundamentals source"]').textContent.includes('SAOS Fundamentals')
             && !document.querySelector('#view').textContent.includes('F0'),
             'F0 terminology remains on the Fundamentals page');
+          expect(document.querySelector('.prose').textContent.includes('address <IP-ADDRESS> config ip <IP-ADDRESS>'),
+            'Fundamentals IP placeholder is not displayed');
           {
             const originalTheme = document.documentElement.dataset.theme;
             const images = [...document.querySelectorAll('.prose img')];
@@ -1154,10 +1674,18 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             }
             document.documentElement.dataset.theme = originalTheme; await tick();
           }
-          expect(!document.querySelector('[aria-label="Fundamentals source"]')
-            && !document.querySelector('.prose').textContent.includes('Key SAOS Terms'),
-          'Workbook glossary remains on the Fundamentals page');
+          document.querySelector('[aria-label="Fundamentals source"] [data-mode="workbook"]').click(); await tick();
+          expect(document.querySelector('.prose').textContent.length > 100, 'Workbook glossary missing');
+          expect(!document.querySelector('.prose button'), 'Workbook fundamentals still shows Copy buttons');
+          const glossaryTitles = [...document.querySelectorAll('.prose h2')].map(node => node.textContent);
+          expect(glossaryTitles.join('|') === 'Key SAOS Terms|Advanced details about VLAN and QinQ Classifying|CLI Cheat Sheet for Ethernet and IP',
+            'Workbook glossary does not have requested subsections');
+          expect(!document.querySelector('.prose').textContent.includes('Great resource')
+            && ![...document.querySelectorAll('.prose strong')].some(node => node.textContent.includes('The CVID range cannot')),
+            'Glossary promo or bold note remains');
           await navigate('cheatsheet');
+          expect(![...document.querySelectorAll('button')].some(button => /add tip to github/i.test(button.textContent)),
+            'Removed GitHub tip submission action is still present');
           expect(document.getElementById('everyday-show-commands')?.querySelector('pre').textContent.includes('ping ip dest <IP-ADDRESS>')
             && document.querySelector('#view').textContent.includes('I think these are optional')
             && document.querySelector('#view').textContent.includes('"XYZ#123" would be "XYZ%23123"')
@@ -1330,9 +1858,10 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
               && copiedSection.split('\\n').length === live('the-basics').querySelectorAll('.cs-row').length
               && !copiedSection.includes('Default SAOS10 Username') && !copiedSection.includes('MUST HAVE') && !copiedSection.includes('#'),
             'Copy commands included descriptions or lost commands: ' + JSON.stringify(copiedSection));
-            expect(live('initial-authentication')?.textContent.includes('unique password')
-              && !live('initial-authentication').querySelector('.field-note-heading button'),
-            'Initial authentication guidance should not include default credentials or copyable commands');
+            live('state-dump-for-tac').querySelector('.field-note-heading button').click(); await tick();
+            expect(copiedSection === ['system state-dump remote filename <filename> targetpath sftp://x.x.x.x/ username <username>',
+              'diag shell', 'cd /statedump/cnsd-master-tarball'].join('\\n'),
+            'Copy commands lost the order or line breaks across code blocks: ' + JSON.stringify(copiedSection));
             const oneLiner = live('exit-free-one-liner-configs').querySelector('table td:last-child code.cmd');
             oneLiner.click(); await tick();
             expect(copiedSection === 'license-management-config license-server-config <IP> backup false' && oneLiner.title === 'Click to copy',
@@ -1350,11 +1879,24 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             expect(!management.open && !child.open, 'Copying a collapsed login section toggled an accordion');
             expect(copiedSection === [...child.querySelectorAll('.cli code, code.cmd, .guide-comment')].filter(node => !node.parentElement.closest('.guide-comment')).map(node => node.textContent).join('\\n'),
               'Login section copy has wrong commands');
+            const ztp = [...document.querySelectorAll('details.login-section')].find(node =>
+              node.querySelector(':scope > summary').textContent.includes('Nuke the ZTP Configs'));
+            ztp.querySelector(':scope > summary > button').click(); await tick();
+            expect(copiedSection.includes('no fps\\n') && copiedSection.includes('WARNING: Do not proceed')
+              && !copiedSection.includes('no fps fp remote-fp1'), 'ZTP parent copy includes nested removal commands');
+            ztp.querySelector(':scope > details > summary > button').click(); await tick();
+            expect(copiedSection.includes('no fps fp remote-fp1') && !copiedSection.includes('ztp admin-state disabled'),
+              'Specific FP removal copy includes parent commands');
             expect(!management.querySelector(':scope > summary > button') && !document.querySelector('.placeholder-panel').open,
               'Management parent copy remains or saved Fill-in values no longer start collapsed');
             await navigate('golden');
             document.querySelector('[aria-label="Copy System Hostname"]').click(); await tick();
             expect(copiedSection === 'system config hostname customer-nid', 'Golden section copy did not apply fill-in values');
+            const currentBackupLabel = [...document.querySelectorAll('.placeholder-panel label')].find(label =>
+              label.textContent === '<BACKUP-LICENSE-SERVER-IP-ADDRESS>');
+            nativeInput(document.getElementById(currentBackupLabel.htmlFor), ''); await tick();
+            document.querySelector('[aria-label="Copy License Server"]').click(); await tick();
+            expect(copiedSection.includes(backupCommand), 'License server copy did not comment the missing backup');
             const oldSharedIp = { ...legacyIp, name: 'legacy-shared-ip' };
             location.hash = '#/l3ip?s=' + btoa(unescape(encodeURIComponent(JSON.stringify(oldSharedIp))));
             await waitUntil(() => document.getElementById('name')?.value === oldSharedIp.name, 'Legacy IP share link did not load');
@@ -1451,6 +1993,52 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
                 }
               }
               if (route === 'l2evc') {
+                const verifyTab = [...workspace.querySelectorAll('[role="tab"]')].find(tab => tab.textContent === 'Verify');
+                verifyTab.click(); await tick();
+                const verifyLines = [...workspace.querySelectorAll('.code-line')];
+                for (const line of verifyLines) {
+                  const command = line.querySelector('code').textContent;
+                  const copy = line.querySelector('.command-line-copy');
+                  if (command.trim() && !command.trimStart().startsWith('#')) {
+                    expect(copy, 'Verify command is missing its individual Copy button');
+                    copy.click(); await tick();
+                    expect(copiedSection === command, 'Individual Verify copy differs from its command');
+                  } else {
+                    expect(!copy, 'Verify comment must not have a Copy button');
+                  }
+                }
+                const removeTab = [...workspace.querySelectorAll('[role="tab"]')].find(tab => tab.textContent === 'Remove');
+                expect(removeTab, 'EVC Remove tab is missing');
+                removeTab.click(); await tick();
+                expect(![...workspace.querySelectorAll('button')].some(button => button.textContent.trim() === 'Go to removal review')
+                  && !workspace.textContent.includes('SNL Interactive'),
+                  'Device connection or removal navigation appeared');
+                const removal = () => [...workspace.querySelectorAll('.code-line code')].map(code => code.textContent);
+                const commands = removal();
+                expect(commands[0] === 'config' && commands.at(-1) === 'exit'
+                  && commands.filter(line => /^no fps fp /.test(line)).length === 2
+                  && commands.some(line => /^no fds fd /.test(line))
+                  && commands.some(line => /^no classifiers classifier /.test(line))
+                  && commands.findIndex(line => /^no classifiers classifier /.test(line)) > commands.findIndex(line => /^no fds fd /.test(line))
+                  && !workspace.textContent.includes('Manual commands based on this draft, not device state.'),
+                  'EVC removal commands or removed explanatory text are incorrect');
+                const cfm = document.getElementById('l2-cfm-enabled');
+                expect(commands.some(line => /^no maintenance-d /.test(line)) === cfm.checked,
+                  'CFM removal does not match the draft');
+                cfm.click(); await tick();
+                expect(removal().some(line => /^no maintenance-d /.test(line)) === cfm.checked,
+                  'CFM toggle did not update removal commands');
+                cfm.click(); await tick();
+                const service = document.getElementById('l2-serviceName');
+                const savedName = service.value;
+                nativeInput(service, 'invalid name'); await tick();
+                expect(downloadButton().disabled && !removal().some(line => /^no /.test(line))
+                  && workspace.textContent.includes('No commands available'),
+                  'Invalid draft exposes removal commands or download');
+                nativeInput(service, savedName); await tick();
+                expect(!downloadButton().disabled && removal().some(line => /^no fds fd /.test(line)),
+                  'Valid draft did not restore removal output');
+                [...workspace.querySelectorAll('[role="tab"]')].find(tab => tab.textContent === 'One-time setup').click(); await tick();
                 const leftL2cp = document.getElementById('l2-left-l2cp');
                 const rightL2cp = document.getElementById('l2-right-l2cp');
                 const oldLeft = leftL2cp.checked, oldRight = rightL2cp.checked;
@@ -1478,6 +2066,15 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
               expect(plain.length > 0 && !plain.split('\\n').some(line => line.startsWith('!'))
                 && headers.length >= 2 && headers.some(line => /^# (Verify|Remove|Validate)/.test(line)),
                 'Creator download headers are not # comments: ' + route);
+              if (route === 'l2evc') {
+                expect(plain.includes('# Verify') && plain.split('\\n').some(line => /^show\\b/.test(line))
+                  && plain.includes('# Remove - manual commands based on this draft')
+                  && plain.includes('# Classifiers and CFM associations may be shared.')
+                  && plain.split('\\n').filter(line => /^no fps fp /.test(line)).length === 2
+                  && plain.split('\\n').some(line => /^no fds fd /.test(line))
+                  && plain.split('\\n').some(line => /^no classifiers classifier /.test(line)),
+                  'EVC download is missing removal commands or shared-resource warning');
+              }
               if (commentToggle) {
                 workspace.querySelector('[role="tab"]').click(); await tick();
                 const original = [...workspace.querySelectorAll('.code-line code')].map(code => code.textContent);
@@ -1507,8 +2104,6 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
             else delete navigator.clipboard;
             document.execCommand = originalExecCommand;
           }
-          expect(![...document.querySelectorAll('button')].some(button => /add tip to github/i.test(button.textContent)),
-            'Removed GitHub tip submission action is still present');
           [...document.querySelectorAll('button')].find(button => button.textContent === 'Add entry').click(); await tick();
           nativeInput(document.querySelector('.entry-form textarea'), 'show browser-smoke');
           nativeInput(document.querySelector('.entry-form input'), 'Browser field note'); await tick();
@@ -1591,6 +2186,36 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
           await tick();
           expect(JSON.parse(localStorage.getItem('snl-cheatsheet-user')).map(entry => entry.number).join(',') === beforeDeleteNumbers.slice(1).join(','),
             'Deleting an entry renumbered remaining entries');
+          await navigate('multicfg');
+          expect(document.querySelector('h1').textContent === 'MultiCFG Agg'
+            && [...document.querySelectorAll('#app-navigation a')].map(link => link.getAttribute('href')).join(',').includes('#/validate,#/multicfg,#/cheatsheet'),
+            'MultiCFG Agg is not between Config Validator and the CLI cheatsheet');
+          expect(!document.getElementById('multicfg-ips') && !/Pull from live nodes/.test(document.querySelector('#view').textContent),
+            'Standalone HTML offers online configuration pulls');
+          const pasteConfig = async (name, config) => {
+            document.querySelector('.multicfg-paste').open = true;
+            nativeInput(document.getElementById('multicfg-paste-name'), name);
+            nativeInput(document.getElementById('multicfg-paste-text'), config);
+            await tick();
+            [...document.querySelectorAll('button')].find(button => button.textContent === 'Add configuration').click();
+            await tick();
+          };
+          await pasteConfig('node-a.txt', 'node-a# show running-config\\nsystem config hostname "node-a"\\nntp client-admin-state enabled\\nnode-a#');
+          await pasteConfig('node-b.txt', 'node-b# show running-config\\nsystem config hostname "node-b"\\nntp server 192.0.2.1\\nnode-b#');
+          const multiRows = [...document.querySelectorAll('.multicfg-table tbody tr')].map(row => [...row.cells].slice(1).map(cell => cell.textContent));
+          expect(multiRows[0].join('|') === 'node-a|node-b' && multiRows[2].join('|') === 'node-a.txt|node-b.txt'
+            && multiRows.some(row => row.join('|') === '# --- ntp ---|# --- ntp ---'),
+            'MultiCFG Agg did not align pasted configurations by section: ' + JSON.stringify(multiRows));
+          let csvDownload = '';
+          const nativeCreateObjectUrl = URL.createObjectURL;
+          URL.createObjectURL = blob => { csvDownload = blob; return 'blob:multicfg'; };
+          const nativeAnchorClick = HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click = function () { csvDownload.name = this.download; };
+          try { [...document.querySelectorAll('button')].find(button => button.textContent === 'Download CSV').click(); }
+          finally { URL.createObjectURL = nativeCreateObjectUrl; HTMLAnchorElement.prototype.click = nativeAnchorClick; }
+          const csvText = await csvDownload.text();
+          expect(csvDownload.name === 'MultiConfigAgg-2nodes.csv' && csvText.startsWith('node-a,node-b\\r\\n'),
+            'MultiCFG Agg CSV download is incorrect: ' + csvDownload.name);
           await navigate('changelog');
           expect(document.querySelectorAll('.cheatsheet-change').length === 2
             && document.querySelector('.cheatsheet-change').parentElement.textContent.includes('show browser-smoke'),
@@ -1603,7 +2228,9 @@ test(`Offline React flows, saved drafts and visualizations at ${width}px`, { ski
       });
     </script>`;
     const file = join(dir, 'app.html');
-    const seededHtml = html.replace('<head>', '<head><script>localStorage.setItem("tbf-theme", "dark");localStorage.setItem("tbf-layout", JSON.stringify("dashboard"));localStorage.setItem("tbf-overview-design", JSON.stringify("' + (width === 390 ? 'simple' : width === 768 ? 'learning' : 'tasks') + '"));</script>');
+    const seededHtml = html.replace('<head>', '<head><script>localStorage.setItem("tbf-theme", "dark");localStorage.setItem("tbf-layout", JSON.stringify("dashboard"));localStorage.setItem("tbf-overview-design", JSON.stringify("' + (width === 390 ? 'simple' : width === 768 ? 'learning' : 'tasks') + '"));'
+      + 'localStorage.setItem("snl-l2evc-state", ' + JSON.stringify(JSON.stringify(l2Defaults())) + ');'
+      + 'localStorage.setItem("snl-sat-state", ' + JSON.stringify(JSON.stringify(legacySatDefaults())) + ');</script>');
     const end = seededHtml.lastIndexOf('</body>');
     writeFileSync(file, seededHtml.slice(0, end) + checks + seededHtml.slice(end));
     const result = await runBrowserChecks(browser, {

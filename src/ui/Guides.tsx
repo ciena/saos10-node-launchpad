@@ -6,8 +6,8 @@ import { CodeBlock, InputField, PageHead, Panel, Segments } from './components';
 import { copyText, downloadFile, isRecord, notify, useStored, type Route } from './state';
 import releaseChangelog from '../../CHANGELOG.md?raw';
 import readme from '../../README.md?raw';
-import apacheLicense from '../../licenses/Apache-2.0.txt?raw';
 import { guideSectionTitles } from './guide-section-titles';
+import { track } from './track';
 
 const activityStorageKey = 'cheatsheet-changelog-v0.8.14';
 const pageChangelog = '# Changelog\n\n' + releaseChangelog.split(/(?=^## )/m).filter(section => {
@@ -223,6 +223,7 @@ function sectionCommands(section: Element | null | undefined) {
   const block = section?.querySelector('.guide-section-block');
   if (block) return [block.textContent || ''];
   return Array.from(section?.querySelectorAll('.cli code, code.cmd, .guide-comment, .personal-command') || [])
+    .filter(node => !section?.matches('details.login-section') || node.closest('details.login-section') === section)
     .filter(node => !node.parentElement?.closest('.guide-comment'))
     .map(node => node.textContent || '').filter(Boolean);
 }
@@ -295,6 +296,7 @@ function cheatsheetCommands(root: ParentNode | null | undefined) {
 }
 function collapsibleDocument(html: string) {
   const headingsWithoutCopy = new Set([
+    'Default Login and Console',
     'Console Cable Type and Terminal Settings, per platform',
     'Console Cable Notes',
     'No Console/USB Cable?',
@@ -329,13 +331,29 @@ function collapsibleDocument(html: string) {
   return result.innerHTML;
 }
 
+function applyGuideValues(root: HTMLElement, values: Record<string, string>) {
+  root.querySelectorAll<HTMLElement>('[data-ph]').forEach(node => {
+    const key = node.dataset.ph!;
+    node.textContent = values[key] || `<${key}>`;
+  });
+  root.querySelectorAll<HTMLElement>('code.cmd').forEach(node => {
+    if (!node.textContent?.replace(/^# /, '').startsWith('license-management-config license-server-config ')
+      || !node.textContent.includes(' backup true primary-server ')) return;
+    const marker = node.querySelector(':scope > [data-backup-comment]');
+    const commentBackup = Boolean(values['ACTIVE-LICENSE-SERVER-IP-ADDRESS']?.trim())
+      && !values['BACKUP-LICENSE-SERVER-IP-ADDRESS']?.trim();
+    if (commentBackup && !marker) {
+      const prefix = document.createElement('span');
+      prefix.dataset.backupComment = '';
+      prefix.textContent = '# ';
+      node.prepend(prefix);
+    } else if (!commentBackup) marker?.remove();
+  });
+}
 function MarkdownBody({ html, values, className = '' }: { html: string; values: Record<string, string>; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    ref.current?.querySelectorAll<HTMLElement>('[data-ph]').forEach(node => {
-      const key = node.dataset.ph!;
-      node.textContent = values[key] || `<${key}>`;
-    });
+    if (ref.current) applyGuideValues(ref.current, values);
   }, [html, values]);
   return <div className={`prose${html.includes('command-list') ? ' command-prose' : ''}${className ? ` ${className}` : ''}`} ref={ref} dangerouslySetInnerHTML={{ __html: html }} onClick={e => {
     if (!(e.target instanceof Element)) return;
@@ -365,8 +383,8 @@ function MarkdownBody({ html, values, className = '' }: { html: string; values: 
     }
   }} />;
 }
-function Placeholders({ names, values, onChange, defaultCollapsed = false }: {
-  names: string[]; values: Record<string, string>; onChange: (v: Record<string, string>) => void; defaultCollapsed?: boolean;
+function Placeholders({ names, values, onChange, defaultCollapsed = false, loginPrefix = false }: {
+  names: string[]; values: Record<string, string>; onChange: (v: Record<string, string>) => void; defaultCollapsed?: boolean; loginPrefix?: boolean;
 }) {
   if (!names.length) return null;
   const fillCurrentDateTime = () => {
@@ -376,8 +394,16 @@ function Placeholders({ names, values, onChange, defaultCollapsed = false }: {
   return <details className="panel placeholder-panel" open={!defaultCollapsed && names.length <= 8}>
     <summary>Fill-in values</summary>
     <div className="field-grid">{names.map(name => <div key={name} className="placeholder-field">
-      <InputField label={`<${name}>`} value={values[name] || ''}
-        onChange={value => onChange({ ...values, [name]: String(value) })} />
+      {loginPrefix && name === 'PREFIX-LENGTH' ? <div className="input-field">
+        <label className="field-label" htmlFor="login-prefix-length">{`<${name}>`}</label>
+        <div className="select-wrap"><select id="login-prefix-length" value={values[name] || ''}
+          onChange={e => onChange({ ...values, [name]: e.target.value })}>
+          <option value="">Select prefix length</option>
+          {Array.from({ length: 25 }, (_, index) => index + 8).map(prefix =>
+            <option key={prefix} value={String(prefix)}>/{prefix}</option>)}
+        </select></div>
+      </div> : <InputField label={`<${name}>`} value={values[name] || ''}
+        onChange={value => onChange({ ...values, [name]: String(value) })} />}
       {name === 'MANUAL_DATETIME' && <button className="button" type="button" onClick={fillCurrentDateTime}>
         <CalendarClock size={14} />Insert current date/time
       </button>}
@@ -400,32 +426,35 @@ function Document({ source, storageKey, selectable = false, fillIn = false, coll
     return doc.html;
   }, [doc.html, collapsible, storageKey]);
   const [savedValues, setValues] = useStored(`ph-${storageKey}`, {}, stringMap);
-  const values = fillIn ? savedValues : {};
+  const values = fillIn ? { ...savedValues } : {};
+  if (collapsible && values['PREFIX-LENGTH'] && !/^(?:[89]|[12]\d|3[0-2])$/.test(values['PREFIX-LENGTH'])) {
+    delete values['PREFIX-LENGTH'];
+  }
   const [selected, setSelected] = useState<string[]>([]);
   const sections = doc.sections.filter(section => section.id !== 'introduction');
-  const timingSectionIds = sections.filter(section => ['Timing - NTP', 'Timing - Manual'].includes(section.title)).map(section => section.id);
+  const exclusiveGroups = [
+    sections.filter(section => ['Timing - NTP', 'Timing - Manual'].includes(section.title)).map(section => section.id),
+    sections.filter(section => ['License Server', 'Trial License Activation'].includes(section.title)).map(section => section.id),
+  ];
   const comment = (text: string) => text.trim().split('\n').map(line => `# ${line.trim()}`).join('\n');
   // Unfilled variables stay as their <NAME> placeholder in the downloaded text.
   const modeSection = sections.find(section => section.title === 'Going into "config" mode and exiting')?.id || '';
-  const wrapConfig = selected.includes(modeSection) && selected.some(id => id !== modeSection);
-  const combined = sections.filter(section => selected.includes(section.id) && (!wrapConfig || section.id !== modeSection)).map(section => {
+  const combined = sections.filter(section => selected.includes(section.id) && section.id !== modeSection).map(section => {
     const node = document.createElement('div');
     node.innerHTML = section.html;
     node.querySelectorAll('button.copy').forEach(button => button.remove());
-    node.querySelectorAll<HTMLElement>('[data-ph]').forEach(el => {
-      const name = el.dataset.ph!;
-      el.textContent = values[name] || `<${name}>`;
-    });
     node.firstElementChild?.remove();
     const formatted = document.createElement('div');
     formatted.innerHTML = sectionCodeHtml(node.innerHTML);
+    applyGuideValues(formatted, values);
     const block = formatted.querySelector('.guide-section-block');
-    return [comment(section.title), block ? block.textContent || '' : comment(blockText(formatted))].join('\n\n');
+    const body = [comment(section.title), block ? block.textContent || '' : comment(blockText(formatted))].join('\n\n');
+    return section.title === 'Timing - Manual' ? `${body}\n\nconfig` : body;
   }).join('\n\n');
-  const text = combined ? `${wrapConfig ? 'config\n\n' : ''}${combined}\n${wrapConfig ? '\nexit\n' : ''}` : '';
+  const text = combined ? `config\n\n${combined}\n\nexit\n` : '';
   return <>
     {selectable && <Panel title="Build your golden config" className="mb-5">
-      <p className="entry-note mb-4">Common day-one configs (NTP, licensing, SNMP, global profiles). Edit the &lt;PLACEHOLDER&gt; fields (unfilled ones download as &lt;NAME&gt;), then copy each block or download a selection. Selecting Timing - NTP or Timing - Manual clears the other timing option.</p>
+      <p className="entry-note mb-4">Common day-one configs (NTP, licensing, SNMP, global profiles). Edit the &lt;PLACEHOLDER&gt; fields (unfilled ones download as &lt;NAME&gt;), then copy each block or download a selection. Timing and licensing alternatives are mutually exclusive.</p>
       <div className="flex flex-wrap items-center gap-3">
         <button className="button primary" disabled={!selected.length}
           onClick={() => downloadFile('saos10-golden-config.txt', text)}><Download size={14} />Download selected .txt</button>
@@ -433,14 +462,15 @@ function Document({ source, storageKey, selectable = false, fillIn = false, coll
       </div>
       {text && <details className="mt-4"><summary>Preview combined config</summary><CodeBlock title="Selected golden config" lines={text.trimEnd().split('\n')} /></details>}
     </Panel>}
-    {fillIn && <Placeholders names={doc.placeholders} values={values} onChange={setValues} defaultCollapsed={collapsible} />}
+    {fillIn && <Placeholders names={doc.placeholders} values={values} onChange={setValues} defaultCollapsed={collapsible} loginPrefix={collapsible} />}
     <div className="document-layout">{selectable ? <div className="grid gap-5">
-      {sections.map(section => <FieldNoteSection key={section.id} section={section} values={values}
-        headingControl={<input type="checkbox" checked={selected.includes(section.id)} aria-label={`Include ${section.title}`}
+      {sections.map(section => <FieldNoteSection key={section.id} section={section} values={values} allowCopy={section.id !== modeSection}
+        headingControl={section.id !== modeSection && <input type="checkbox" checked={selected.includes(section.id)} aria-label={`Include ${section.title}`}
           onChange={e => {
             const checked = e.target.checked;
+            track('golden', `${checked ? 'include' : 'exclude'} ${section.title}`);
             setSelected(current => checked
-              ? [...current.filter(id => !timingSectionIds.includes(section.id) || !timingSectionIds.includes(id)), section.id]
+              ? [...current.filter(id => !exclusiveGroups.some(group => group.includes(section.id) && group.includes(id))), section.id]
               : current.filter(id => id !== section.id));
           }} />} />)}
     </div> : <Panel><MarkdownBody html={html} values={values} /></Panel>}
@@ -450,15 +480,18 @@ function Document({ source, storageKey, selectable = false, fillIn = false, coll
   </>;
 }
 export function Guide({ route }: { route: Extract<Route, 'login' | 'golden' | 'terms'> }) {
-  const key = route === 'login' ? 'initial-login' : route === 'golden' ? 'golden-configs' : 'terms-f0';
+  const [tab, setTab] = useState<'f0' | 'workbook'>('f0');
+  const key = route === 'login' ? 'initial-login' : route === 'golden' ? 'golden-configs' : `terms-${tab}`;
   return <>
     <PageHead eyebrow="LEARN / FIELD GUIDE" title={route === 'login' ? 'Your first connection.' : route === 'golden' ? 'A solid starting point.' : 'Understand the building blocks.'}
       description={route === 'login' ? 'From an out-of-the-box node to secure management access. Fill placeholders once and copy the commands you need.'
         : route === 'golden' ? 'Ciena Solution Architect recommended baseline configurations. Adapt the examples to your environment before applying.'
           : 'Build a mental model of SAOS objects, Ethernet services and operational terminology.'} />
+    {route === 'terms' && <div className="mb-5"><Segments label="Fundamentals source" value={tab} onChange={setTab}
+      options={[{ id: 'f0', label: 'SAOS Fundamentals' }, { id: 'workbook', label: 'Workbook glossary' }]} /></div>}
     <Document key={key} source={content[key]} storageKey={key} selectable={route === 'golden'}
       fillIn={route !== 'terms'} collapsible={route === 'login'} />
-    {route === 'terms' && <p className="entry-note mt-5">Adapted from <a className="text-action" href="https://github.com/ciena/saos-labs" target="_blank" rel="noopener noreferrer">ciena/saos-labs</a> under the Apache-2.0 license (<button className="text-action underline" onClick={() => downloadFile('Apache-2.0.txt', apacheLicense, 'text/plain')}>download license text</button>).</p>}
+    {route === 'terms' && tab === 'f0' && <p className="entry-note mt-5">Adapted from <a className="text-action" href="https://github.com/ciena/saos-labs" target="_blank" rel="noopener noreferrer">ciena/saos-labs</a> (Apache-2.0).</p>}
   </>;
 }
 
@@ -510,9 +543,9 @@ export function blockText(root: HTMLElement) {
   return (node.textContent || '').split('\n').map(line => line.replace(/\s+$/, '')).join('\n')
     .replace(/\n{3,}/g, '\n\n').trim();
 }
-function FieldNoteSection({ section, values, children, headingControl, variant = 'commented' }: {
+function FieldNoteSection({ section, values, children, headingControl, variant = 'commented', allowCopy = true }: {
   section: Section; values: Record<string, string>; children?: ReactNode; headingControl?: ReactNode;
-  variant?: 'commented' | 'cheatsheet';
+  variant?: 'commented' | 'cheatsheet'; allowCopy?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cheatsheet = variant === 'cheatsheet';
@@ -528,7 +561,7 @@ function FieldNoteSection({ section, values, children, headingControl, variant =
   return <Panel id={section.id} className="field-note-section">
     <div ref={ref}>
       <div className="field-note-heading">{headingControl}<Heading>{section.title}</Heading>
-        {hasCommands && <button className="code-copy" aria-label={cheatsheet ? `Copy commands: ${section.title}` : `Copy ${section.title}`} onClick={() => {
+        {allowCopy && hasCommands && <button className="code-copy" aria-label={cheatsheet ? `Copy commands: ${section.title}` : `Copy ${section.title}`} onClick={() => {
           const prose = ref.current?.querySelector<HTMLElement>('.prose');
           const text = cheatsheet ? cheatsheetCommands(prose).join('\n')
             : prose?.querySelector('.guide-section-block') ? sectionCommands(ref.current).join('\n') : prose ? blockText(prose) : '';
@@ -680,7 +713,7 @@ export function Cheatsheet({ sectionId }: { sectionId?: string | null }) {
       <div className="flex gap-2"><button className="button primary" type="submit" disabled={importing}>Save entry</button><button className="button" type="button" onClick={() => setAdding(false)}><X size={14} />Cancel</button></div>
     </form></Panel>}
     <div className="document-layout"><div className="grid gap-5">
-      {groups.map(group => <section key={group.id} className="cheatsheet-group" aria-labelledby={`topic-${group.id}`}>
+      {groups.map(group => <section key={group.id} className="cheatsheet-group" aria-labelledby={`topic-${group.id}`} data-track-section={`topic-${group.id}`}>
         <h2 id={`topic-${group.id}`} className="cheatsheet-group-title">{group.title}
           <span>{group.sections.length} {group.sections.length === 1 ? 'section' : 'sections'}</span></h2>
         <div className="grid gap-5">{group.sections.map(item =>

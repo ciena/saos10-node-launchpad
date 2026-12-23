@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Changelog tooling (no dependencies):
  *
- *   node bin/changelog.js check                 package.json version == top release of CHANGELOG.md, headings well-formed
+ *   node bin/changelog.js check                 package.json version == top release of CHANGELOG.md, headings well-formed,
+ *                                              and the desktop app (bin/sync-versions.js) is on that version
  *   node bin/changelog.js unreleased            print the [Unreleased] section body
  *   node bin/changelog.js pr-body [base-ref]    print a PR description: the changelog lines this branch adds vs base (default origin/main)
  *   node bin/changelog.js notes [x.y.z]         print the body of that release's section (default: package.json's version) — the GitHub Release notes
@@ -13,6 +14,7 @@
  * puts in the GitHub Release. */
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { linkedVersions } from "./sync-versions.js";
 
 const HEADING = /^## \[([^\]]+)\](?:\s+-\s+(\d{4}-\d{2}-\d{2}))?\s*$/;
 const SEMVER = /^\d+\.\d+\.\d+$/;
@@ -44,6 +46,12 @@ export function checkChangelog(text, packageVersion) {
   if (!SEMVER.test(packageVersion || "")) errors.push(`package.json version '${packageVersion}' is not x.y.z`);
   else if (SEMVER.test(releases[0].name) && releases[0].name !== packageVersion) errors.push(`package.json version ${packageVersion} does not match the top changelog release ${releases[0].name} (line ${releases[0].line}); bump package.json or cut the release in CHANGELOG.md`);
   return errors;
+}
+
+/** Problems when a linked package ([{path, version}]) is not on the SNL release `version`; [] when all agree. */
+export function checkLinkedVersions(version, linked) {
+  return linked.filter(item => item.version !== version)
+    .map(item => `${item.path} version ${item.version} must equal package.json ${version}: SNL and the desktop app share one version (run node bin/sync-versions.js)`);
 }
 
 /** The changelog lines a branch adds relative to `base` (added lines of the diff, without the '+'), as markdown. */
@@ -84,10 +92,11 @@ export function main(argv = process.argv.slice(2)) {
   const text = readFileSync("CHANGELOG.md", "utf8");
   if (cmd === "check") {
     const version = JSON.parse(readFileSync("package.json", "utf8")).version;
-    const errors = checkChangelog(text, version);
+    const errors = checkChangelog(text, version), linked = checkLinkedVersions(version, linkedVersions());
     for (const e of errors) console.error(`::error file=CHANGELOG.md::${e}`);
-    if (!errors.length) console.log(`CHANGELOG.md release ${parseChangelog(text).find(s => s.name !== "Unreleased").name} matches package.json ${version}`);
-    return errors.length ? 1 : 0;
+    for (const e of linked) console.error(`::error file=package.json::${e}`);
+    if (!errors.length && !linked.length) console.log(`CHANGELOG.md release ${parseChangelog(text).find(s => s.name !== "Unreleased").name} matches package.json ${version}, and the desktop app package matches`);
+    return errors.length || linked.length ? 1 : 0;
   }
   if (cmd === "unreleased") { console.log((parseChangelog(text).find(s => s.name === "Unreleased") || {}).body || ""); return 0; }
   if (cmd === "pr-body") { process.stdout.write(prBody(text, argv[1] || "origin/main")); return 0; }

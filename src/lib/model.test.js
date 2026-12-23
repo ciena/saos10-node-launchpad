@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Model } from './model.js';
+import { DEVICE_392X } from '../generator/l2evc.js';
 
 test('selecting Fixed CoS sets only that endpoint MAP Policy to outer-tag and allows later overrides', () => {
   const defaults = new Model();
@@ -22,6 +23,15 @@ test('selecting Fixed CoS sets only that endpoint MAP Policy to outer-tag and al
     assert.equal(model.get(`${side}.mapPolicy`), '(none)');
     assert.equal(model.get(`${other}.mapPolicy`), otherPolicy);
   }
+});
+
+test('392x fixed CoS does not automatically select a conflicting map policy', () => {
+  const model = new Model({ device: DEVICE_392X });
+  model.set('left.fixedCos', '5');
+  assert.equal(model.get('left.mapPolicy'), '(none)');
+  model.set('left.mapPolicy', 'dscp');
+  model.set('left.fixedCos', '(disabled)');
+  assert.equal(model.get('left.mapPolicy'), 'dscp');
 });
 
 test('packet selections override hover until explicitly cleared', () => {

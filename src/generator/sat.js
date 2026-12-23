@@ -20,18 +20,18 @@ export const emixPattern = name => Object.entries(EMIX_SEQUENCES).find(([key]) =
 const LEGACY_TEST_TYPES = ['throughput', 'latency', 'frameloss', 'pdv'];
 
 export const defaults = () => ({
-  name: 'evpl-ImOn-v1337',
+  name: 'evpl-Tony1-v1337',
   vlan: '1337',
   encapType: 'dot1Q',
   sVlan: '101',
   generatorPlatform: 'SAOS10',
   generatorFlowPoint: 'XXXX',
-  generatorPort: '6',
-  reflectorMac: '02:00:00:00:00:01',
+  generatorPort: '1',
+  reflectorMac: '02:00:00:00:00:02',
   reflectorPlatform: 'SAOS10',
   reflectorFlowPoint: 'YYYY',
-  reflectorPort: '6',
-  mode: 'in-service',
+  reflectorPort: '1',
+  mode: 'evc-out-of-service',
   duration: 'Once',
   customDuration: '15',
   bandwidth: '500',
@@ -197,7 +197,7 @@ function satGenerator(v) {
     const optionalSettings = [
       v.bwAllocProfile && `bw-alloc-profile ${v.bwAllocProfile}`,
       v.benchmarkType === 'y1564' && `emix-sequence ${emixName}`,
-      v.customPayload && `custom-payload ${encodePayload(v.customPayload)}`,
+      v.customPayload && `custom-payload "${v.customPayload}"`,
       v.duration === 'Custom' && v.benchmarkType !== 'outage' && `custom-duration ${v.customDuration}`,
     ].filter(Boolean).join(' ');
     const frameSizes = v.benchmarkType === 'standard' ? `frame-size ${v.frameSizes.split(',').join(' ')}`
@@ -241,13 +241,13 @@ function satGenerator(v) {
     ...kpiLines,
     ...(customEmix ? [`sat emix-sequence ${emixName} sequence ${v.customFrameMix}${v.customFrameMix.includes('u') ? ` u-frame-size ${v.customEmixSize}` : ''}`] : []),
     `sat test-profile ${profile} ${profileSettings}`,
-    `sat entity ${instance} port ${v.generatorPort} role generator mode ${v.mode} admin-state enabled${customEmix && v.customFrameMix.includes('h') && v.generatorHFrameSize !== '' ? ` generator-h-frame-size ${v.generatorHFrameSize}` : ''}`,
+    `sat entity ${instance} port ${v.generatorPort} role generator mode ${v.mode} admin-state enabled${customEmix && /[uh]/.test(v.customFrameMix) && v.generatorHFrameSize !== '' ? ` generator-h-frame-size ${v.generatorHFrameSize}` : ''}`,
     `sat test-instance ${name} flow-point-id ${v.generatorFlowPoint} profile ${profile} ${instanceTags} admin-state enabled`,
     'exit',
   ];
 }
 
-function encodePayload(payload) {
+export function encodePayload(payload) {
   const bytes = new TextEncoder().encode(payload);
   return btoa(String.fromCharCode(...bytes));
 }
@@ -362,6 +362,10 @@ export function generate(input = {}) {
   if (v.encapType === 'qinq' && (!validInt(v.sVlan, 1, 4094) || !validInt(v.vlan, 1, 4094))) {
     errors.push('QinQ requires an S-VLAN and C-VLAN from 1 to 4094.');
   }
+  if (v.generatorPlatform === 'SAOS10' && v.encapType === 'qinq' && v.benchmarkType === 'standard'
+      && sizes.some(size => validInt(size, 64, 67))) {
+    errors.push('QinQ standard test frame sizes must be at least 68 bytes.');
+  }
   if (!['payload', 'transport'].includes(v.resultMode)) errors.push('Select payload or transport results.');
   if (!validInt(v.maxSearches, 1, v.generatorPlatform === 'SAOS10' ? 16 : 100)) errors.push(`Maximum searches must be an integer between 1 and ${v.generatorPlatform === 'SAOS10' ? 16 : 100}.`);
   if (!validInt(v.satMaxSearches, 1, 16)) errors.push('SAOS10 maximum searches must be an integer between 1 and 16.');
@@ -387,6 +391,7 @@ export function generate(input = {}) {
     errors.push('RFC2544 supports one priority code point per test.');
   }
   if (typeof v.customPayload !== 'string' || new TextEncoder().encode(v.customPayload).length > 256) errors.push('Custom payload must be text no longer than 256 UTF-8 bytes.');
+  else if (/["\\\x00-\x1f\x7f]/.test(v.customPayload)) errors.push('Custom payload cannot contain quotes, backslashes or control characters in generated CLI.');
   if (v.bwAllocProfile !== '' && !safeToken(v.bwAllocProfile)) errors.push('PCP bandwidth allocation profile name contains unsupported characters.');
   if (v.benchmarkType === 'y1564' && !safeToken(v.emixSequence)) errors.push('Y.1564 requires a valid configured Ethernet mix profile name.');
   if (v.benchmarkType === 'y1564' && v.emixSequence === 'Custom') {
@@ -398,7 +403,10 @@ export function generate(input = {}) {
       if (v.encapType === 'qinq' && v.customFrameMix.includes('a')) errors.push('The 64-byte a frame is not supported with QinQ.');
       if (v.customFrameMix.includes('u') && !validInt(v.customEmixSize, 64, 9216)) errors.push('Custom u frame size must be an integer from 64 to 9216 bytes; verify platform and encapsulation limits.');
       if (v.customFrameMix.includes('u') && v.encapType === 'qinq' && Number(v.customEmixSize) < 68) errors.push('QinQ requires a custom u frame size of at least 68 bytes.');
-      if (v.customFrameMix.includes('h') && v.generatorHFrameSize !== '') {
+      if (v.customFrameMix.includes('u') && v.generatorHFrameSize === '') {
+        warnings.push('Verify the generator port-default h-frame limit is at least the requested u-frame size; otherwise u will be limited to h. Check path MTUs and encapsulation separately.');
+      }
+      if (/[uh]/.test(v.customFrameMix) && v.generatorHFrameSize !== '') {
         if (!validInt(v.generatorHFrameSize, 64, 9800)) {
           errors.push('Generator h frame size must be an integer from 64 to 9800 bytes; verify platform and encapsulation limits.');
         } else if (v.customFrameMix.includes('u') && validInt(v.customEmixSize, 64, 9216)
@@ -421,12 +429,16 @@ export function generate(input = {}) {
   if (v.color !== 'green' && Number(v.excessBandwidth) < 1) errors.push('Yellow or red traffic requires excess bandwidth greater than 0 Mbps.');
   if (v.mode === 'evc-out-of-service') warnings.push('EVC out-of-service mode affects the service/port. Verify impact and maintenance approval before applying.');
   if (v.mode === 'out-of-service') warnings.push('Port out-of-service mode drops all customer traffic on the port under test while SAT is active.');
-  if (v.thirdParty && v.mode === 'in-service') warnings.push('In-service testing with a third-party generator is not supported by this profile.');
+  if (v.thirdParty && v.mode === 'in-service') warnings.push('The workbook notes that in-service tests with a third-party generator are not supported.');
+  if (v.reflectorPlatform === 'SAOS10' && v.mode === 'in-service' && v.thirdParty)
+    warnings.push('A 3984 and a 5170 on SAOS 10.12.00-0228 rejected the third-party in-service reflector because MAC validation was disabled; other models were not individually tested.');
+  if (v.reflectorPlatform === 'SAOS10' && v.reflectionLevel !== 'l2-to-l4')
+    warnings.push('A 3984 and a 5170 on SAOS 10.12.00-0228 rejected an l2-only reflector and reported that l2-to-l4 is valid on those platforms; other models were not individually tested.');
   if (v.benchmarkType === 'outage') {
     warnings.push('Outage testing runs indefinitely. Manually run the generated sat stop command before collecting statistics.');
     warnings.push('Outage is supported only on 3922, 3924, 3926, 3928, 3931, 3948, 3949, 5144, 5162, 5170, and 5171.');
   }
-  /** @type {{ input: typeof v; errors: string[]; warnings: string[]; generatorConfig: string[]; reflectorConfig: string[]; generatorOps: string[]; reflectorOps: string[]; generatorRemove: string[]; reflectorRemove: string[] }} */
+  /** @type {{ input: typeof v; errors: string[]; warnings: string[]; generatorConfig: string[]; reflectorConfig: string[]; generatorOps: string[]; reflectorOps: string[]; generatorRemove: string[]; reflectorRemove: string[]; workbookNotes: string[] }} */
   const result = {
     input: v, errors, warnings,
     generatorConfig: [],
@@ -435,12 +447,16 @@ export function generate(input = {}) {
     reflectorOps: [],
     generatorRemove: [],
     reflectorRemove: [],
+    workbookNotes: ['Workbook SATBenchmarkCreator!B45:B60 selects matching G/H/I rows for the generator platform; C28 is intentionally blank. Reflector configs use the platform-specific formulas in rows 63-69.'],
   };
   if (errors.length) return result;
   v.frameSizes = sizes.join(',');
 
   result.generatorConfig = v.generatorPlatform === 'SAOS10' ? satGenerator(v) : legacyGenerator(v, v.generatorPlatform);
   result.reflectorConfig = v.reflectorPlatform === 'SAOS10' ? satReflector(v) : legacyReflector(v, v.reflectorPlatform);
+  if (result.generatorConfig.some(line => line.includes(' custom-payload '))) {
+    warnings.push('The corrected SAT payload encoding matched CLI and NETCONF profile readback for one ASCII sample on a 3984 and a 5170 running SAOS 10.12.00-0228; other payloads and platforms are unverified.');
+  }
   const testGen = `TestGen-${v.name}-${v.vlan}`;
   if (v.generatorPlatform === 'SAOS10') {
     result.generatorOps = [

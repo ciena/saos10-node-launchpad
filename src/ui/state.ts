@@ -7,7 +7,15 @@ export type L2Input = ReturnType<typeof l2Defaults>;
 export type IpInput = ReturnType<typeof ipDefaults>;
 export type SatInput = ReturnType<typeof satDefaults>;
 export type Theme = 'light' | 'dark';
-export type Route = '' | 'login' | 'golden' | 'terms' | 'cheatsheet' | 'l2evc' | 'l3ip' | 'sat' | 'design' | 'changelog' | 'instructions' | 'validate';
+// Visual themes (data-skin) are separate from light/dark mode (data-theme). Modern is the unchanged default UI.
+export const skins = [
+  { id: 'modern', label: 'Modern (default)' },
+  { id: 'retro', label: 'Retro' },
+  { id: 'lotr', label: 'Lord of the Rings' },
+] as const;
+export type Skin = typeof skins[number]['id'];
+export const isSkin = (value: unknown): value is Skin => skins.some(skin => skin.id === value);
+export type Route = '' | 'login' | 'golden' | 'terms' | 'cheatsheet' | 'l2evc' | 'l3ip' | 'sat' | 'design' | 'websites' | 'changelog' | 'instructions' | 'validate' | 'multicfg';
 export type Value = string | boolean;
 export interface Field {
   path: string;

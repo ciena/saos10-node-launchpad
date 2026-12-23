@@ -1,0 +1,81 @@
+Ciena SAOS Node Launchpad - Standalone App Install Instructions
+=============================================================
+
+Ciena SAOS Node Launchpad builds are unsigned; macOS builds are not notarized.
+Download from the project's public GitHub releases and check the SHA-256
+checksum. A checksum from the same source detects corruption, but does not
+independently authenticate the download. Follow your organization's policies
+for unsigned software; consult your administrator if the app is blocked.
+
+The app needs no separate Node.js installation. Existing saved data, inventory
+and host-key pins stay in the legacy "SNL Interactive" profile directory.
+Do not move or delete that directory.
+
+MultiCFG SSH requires a host-keys.json file containing independently verified
+host-key pins for each device. Without a matching pin, collection is refused.
+Setup and file permissions are described at:
+https://github.com/ciena/saos10-node-launchpad/tree/main/experiments/snl-desktop#use-the-app
+
+
+macOS (Apple silicon, .dmg)
+---------------------------
+
+1. Check the checksum in Terminal and compare it with the .sha256 file:
+
+     shasum -a 256 Ciena-SAOS-Node-Launchpad-<version>-mac-arm64.dmg
+
+2. Open the .dmg, drag "Ciena SAOS Node Launchpad" onto Applications, then eject the
+   disk image.
+3. Open Ciena SAOS Node Launchpad from Applications.
+
+macOS may block this unsigned, unnotarized app. Follow your organization's
+software policy and contact your administrator if it cannot be opened.
+
+
+Windows (x64, portable .exe)
+----------------------------
+
+There is no installer. The portable .exe is the whole app.
+
+1. Copy Ciena-SAOS-Node-Launchpad-<version>-win-x64-portable.exe to a local folder.
+2. Check the checksum in PowerShell and compare it with the .sha256 file:
+
+     Get-FileHash .\Ciena-SAOS-Node-Launchpad-<version>-win-x64-portable.exe -Algorithm SHA256
+
+3. Double-click the .exe. The first window can take a few seconds to appear.
+
+Windows may block this unsigned app. Follow your organization's software policy
+and contact your administrator if it cannot be opened.
+
+
+Linux (x64, .tar.gz)
+--------------------
+
+1. Check the checksum and compare it with the .sha256 file:
+
+     sha256sum Ciena-SAOS-Node-Launchpad-<version>-linux-x64.tar.gz
+
+2. Extract the archive and start the app:
+
+     tar -xzf Ciena-SAOS-Node-Launchpad-<version>-linux-x64.tar.gz
+     ./linux-unpacked/snl-desktop
+
+On Ubuntu 23.10 and later (including 24.04), AppArmor blocks the
+unprivileged user namespaces that the app's sandbox uses. The app then exits
+at once with:
+
+     The SUID sandbox helper binary was found, but is not configured
+     correctly. ... You need to make sure that .../chrome-sandbox is owned by
+     root and has mode 4755.
+
+For a trusted copy, give the sandbox helper the ownership and mode it needs,
+then start the app again:
+
+     sudo chown root:root linux-unpacked/chrome-sandbox
+     sudo chmod 4755 linux-unpacked/chrome-sandbox
+
+Extract to a filesystem that allows setuid programs (not one mounted nosuid,
+which /tmp often is). Do not disable the system-wide AppArmor restriction.
+
+Do not start the app with --no-sandbox. It turns off a
+security boundary and is not a supported way to run Ciena SAOS Node Launchpad.

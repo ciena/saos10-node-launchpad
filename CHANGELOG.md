@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.13] - 2026-12-22
+
+### Added
+
+- Update the public app from the approved 2.0.13 source snapshot, including the
+  current configuration builders, validator, documentation and MultiCFG Agg.
+- Add desktop support for macOS Apple silicon, Windows x64 and Linux x64.
+  Desktop SSH collection requires independently verified host-key pins.
+
+### Changed
+
+- Restore the header's standalone HTML download and public GitHub links.
+- Sanitize workbook examples and omit lab-specific material from this public build.
+
+Source version: `v2.0.13`; source commit:
+`d51f0dad81893d4e974a42d33cbd18b1297ba8c2`. Public-specific changes mean builds
+are not necessarily byte-identical to the source release.
+
 ## [1.0.5] - 2026-11-24
 
 ### Added

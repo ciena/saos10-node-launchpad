@@ -6,9 +6,9 @@ Troubleshooting and usability commands, grouped by topic. Search or pick a topic
 
 ### The Basics
 
-Use the credentials supplied for your platform. Change any initial password before placing the node into service.
+Default SAOS10 Username / PW: diag / ciena123
 
-[SAOS Labs](https://github.com/ciena/saos-labs) provides public fundamentals and examples.
+https://ciena.github.io/saos-labs/ - NEW!! Great resource for SAOS10 Fundamentals, sample configs and containerlab exercises.
 
 - `set session more off` - output w/o 'more' pauses (but must re-enter each session)
 - `show license` - MUST HAVE ACTIVE LICENSE IF you want to Transit Traffic through node.
@@ -103,9 +103,19 @@ Use "apply" then "return" to apply the config and exit config mode. (Do not use 
 | `ldp instance default target-ldp peers <IP2>` | `ldp instance default lsr-id <ID-IP> target-ldp peers <IP2>` |
 | `bgp instance <ASN> address-family ipv4 unicast network <IP2>/<PREFIX>` | `bgp instance <ASN> router-id <IP1> address-family ipv4 unicast network <IP2>/<PREFIX>` |
 
-### Initial authentication
+### First-boot password change
 
-Follow the platform's approved onboarding procedure to set a unique password for each account. Do not reuse example or factory credentials.
+When a node is shipped (or reset-to-factory-default'ed) with SAOS10.11.2, the initial login is still diag / ciena123, BUT it requires a new password on first bootup.
+
+Sidenote: PW change is NOT forced when performing an upgrade from a &lt;10.11.2 rev, only when the node is shipped (or reset to factory defaults) on 10.11.2.
+
+Choose a unique, strong password and follow your organization's credential policy:
+
+```cli
+system aaa authentication users user diag config password <NEW-STRONG-PASSWORD>
+```
+
+Do not restore factory-default passwords.
 
 ### Logs and debug
 
@@ -145,7 +155,7 @@ grpc                        mpls                        ospfv3                  
 
 ### Download and prepare SAOS10 software
 
-Obtain software from the authorized Ciena software distribution channel for your account and platform.
+SAOS10 Software is available on the my.ciena.com Support Portal under the "Software" -&gt; "Browse Software" then select your platform.
 
 Unzip the archive AND THEN unzip the "-packages.zip" (yes, you have to unzip twice), and copy that "-packages" directory to your SFTP server.
 
@@ -153,7 +163,7 @@ Unzip the archive AND THEN unzip the "-packages.zip" (yes, you have to unzip twi
 
 Optional: trim the package down to the files your platform needs.
 
-1) Obtain the target revision from the authorized Ciena software distribution channel for your account and platform.
+1) First download the revision you want from the Ciena Support Portal (https://my.ciena.com/)
 
 2) Unzip, the "saos-10-xx-xx-xxxx-packages.zip" file and (if you want) delete everything else.
 
@@ -222,20 +232,20 @@ Before you start:
 **In 1 line** (e.g. to download/install/activate (reboot) all in one, non-stop sequence)
 
 ```cli
-software install url sftp://<USERNAME>:<PASSWORD>@<SFTP-SERVER>/<PATH>/<PACKAGE-FILE>
+software install url sftp://<USERNAME>:<PASSWORD>@<IP-ADDRESS>:/<PATH>/saos-10-09-02-0178-RS2-packages/saos-10-09-02-0178-RS2.yml
 ```
 
 **In 2 lines** (e.g. to download during the day, install/activate (reboot) during MW)
 
 ```cli
-software download url sftp://<USERNAME>:<PASSWORD>@<SFTP-SERVER>/<PATH>/<PACKAGE-FILE>
+software download url sftp://<USERNAME>:<PASSWORD>@<IP-ADDRESS>:/<PATH>/saos-10-09-02-0178-RS2-packages/saos-10-09-02-0178-RS2.yml
 software install package saos-10-08-00-0268-RS1
 ```
 
 **In 3 lines** (e.g. to d/l during the day, install before MW, activate (reboot) during MW)
 
 ```cli
-software download url sftp://<USERNAME>:<PASSWORD>@<SFTP-SERVER>/<PATH>/<PACKAGE-FILE>
+software download url sftp://<USERNAME>:<PASSWORD>@<IP-ADDRESS>:/<PATH>/saos-10-09-02-0178-RS2-packages/saos-10-09-02-0178-RS2.yml
 software install package saos-10-08-00-0268-RS1 defer-activation
 software activate package saos-10-08-00-0268-RS1
 ```
@@ -253,7 +263,7 @@ SAOS files hosted on an SFTP server. The example is from 10.7.1 to 10.8.0.
 **2) Perform software download from SAOS CLI** (~9min):
 
 ```cli
-software download url sftp://<USERNAME>:<PASSWORD>@<SFTP-SERVER>/<PATH>/<PACKAGE-FILE>
+software download url sftp://<USERNAME>:<PASSWORD>@<IP-ADDRESS>:/<PATH>/saos-10-08-00-0268-RS1-packages/saos-10-08-00-0268-RS1.yml
 ```
 
 ...If your password doesn't work... Some special characters may require its URL-encode hex ID. For example, "XYZ#123" would be "XYZ%23123". URL-encoded Table here: https://documentation.n-able.com/N-central/userguide/Content/Further_Reading/API_Level_Integration/API_Integration_URLEncoding.html
@@ -306,7 +316,7 @@ software activate package saos-10-08-00-0268-RS1
 **Step 2) Upgrade SAOS6 node to at least 6.21.0, at minimum.** Personally, I recommend the latest (currently, 6.21.4), b/c I vaguely remember some bugs/quirks early on.
 
 ```cli
-software install sftp-server <SFTP-SERVER-IP> login-id <USERNAME> echoless-password package <PACKAGE-NAME> package-path <PATH>/<PACKAGE-NAME>
+software install sftp-server <IP-ADDRESS> login-id ftpuser echoless-password package saos-06-21-04-0057 package-path <PATH>/saos-06-21-04-0057
 software activate
 ```
 
@@ -317,7 +327,7 @@ software activate
 **Step 5) Perform Upgrade**
 
 ```cli
-software upgrade sftp-server <SFTP-SERVER-IP> package <PACKAGE-NAME> package-path <PACKAGE-PATH> service-disruption allow
+software upgrade sftp-server <IP-ADDRESS> package saos-10-07-01-0275 package-path saos-10-07-01-0275-RS10/saos-10-07-01-0275-core-lt-plus service-disruption allow
 ```
 
 **Step 6) Upgrade 10.7.1 to 10.9.2 then 10.11.0**
@@ -325,7 +335,7 @@ software upgrade sftp-server <SFTP-SERVER-IP> package <PACKAGE-NAME> package-pat
 Note the URL encoding for special characters in the URL ("%23" for "#", "%29" for ")", "%3D" for "=").
 
 ```cli
-software download url sftp://<USERNAME>:<PASSWORD>@<SFTP-SERVER>/<PATH>/<PACKAGE-FILE>
+software download url sftp://<USERNAME>:XYZ%23123@<IP-ADDRESS>:/<PATH>/saos-10-09-02-0178-RS2-packages/saos-10-09-02-0178-RS2.yml
 software install package saos-10-08-00-0268-RS1 defer-activation
 software activate package saos-10-08-00-0268-RS1
 ```
@@ -347,9 +357,9 @@ system xftp getfile sftp-server <IP-ADDRESS> login-id <NAME> echoless-password r
 
 1. Create License File from CLI: "`license generate regid`"
 2. SCP/SFTP into the node to copy off the created .bin file from /tmp/
-3. Use the authorized Ciena support channel for license management.
+3. Log into the Ciena Support Portal (my.ciena.com) -&gt; Support -&gt; License Management
 4. Add Device and upload the file (if you get an error, try removing dashes from the filename)
-5. Enter the activation code provided for your account. Contact your authorized support channel if you need assistance.
+5. Load in the Activation Code which should have been emailed to you from Ciena. If not, please contact your Ciena Acct Team to hunt down.
 6. Assign appropriate License(s) to the Device you just created, and download the generated license file.
 
 TIP: I include the Node MAC Address "`show system macs | grep chassis`" in the Name or Notes to easily track/identify in the future.
@@ -362,14 +372,15 @@ TIP: I include the Node MAC Address "`show system macs | grep chassis`" in the N
 ```cli
 diag shell
 cd /license/preinstall
-scp <USERNAME>@<SFTP-SERVER-IP>:<REMOTE-LICENSE-PATH> <LOCAL-LICENSE-PATH>
+scp <USERNAME>@<IP-ADDRESS>:/<PATH>/<LICENSE-FILE>.lic license.lic
+sudo chmod 777 license.lic
 exit
 ```
 
 **Step 3: Activate License**
 
 ```cli
-license activate filename <LICENSE-FILENAME>
+license activate filename license.lic
 ```
 
 NOTE: If you get an error, try removing dashes from the filename.
@@ -390,14 +401,14 @@ alarms control alarm-shelving shelf SAOS-MPLS_5166 resource "/ciena-licensing:li
 If TAC requests a state-dump:
 
 ```cli
-system state-dump remote filename <FILENAME> targetpath sftp://<SFTP-SERVER-IP>/<PATH>/ username <USERNAME>
+system state-dump remote filename <filename> targetpath sftp://x.x.x.x/ username <username>
 ```
 
 The statedump can be found by going to the following:
 
 ```cli
-<NODE-PROMPT> diag shell
-diag@<NODE>.ui:~$ cd <STATE-DUMP-DIRECTORY>
+diag shell
+cd /statedump/cnsd-master-tarball
 ```
 
 ## Config backup and restore
@@ -433,21 +444,21 @@ Auto-backup the config and SW/HW details, upon change, to SFTP/SCP/FTP/HTTP/HTTP
 
 ```cli
 auto-backup config feature "show-running-config" admin-state enabled prefix "cfgPE-A-" idle-time-interval 600 local-copy-count 4
-auto-backup config feature "show-running-config" remote-server "<BACKUP-SERVER>" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
+auto-backup config feature "show-running-config" remote-server "ServerTB1" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
 ```
 
 **Software details**
 
 ```cli
 auto-backup config feature "show-software" admin-state enabled prefix "swPE-A-" idle-time-interval 600
-auto-backup config feature "show-software" remote-server "<BACKUP-SERVER>" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
+auto-backup config feature "show-software" remote-server "ServerTB1" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
 ```
 
 **Hardware details**
 
 ```cli
 auto-backup config feature "show-component" admin-state enabled prefix "hwPE-A-" idle-time-interval 600
-auto-backup config feature "show-component" remote-server "<BACKUP-SERVER>" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
+auto-backup config feature "show-component" remote-server "ServerTB1" url "sftp://<BACKUP-SERVER-IP>/sw-images/backups" username "<BACKUP-SERVER-USERNAME>" password "<BACKUP-SERVER-PASSWORD>"
 ```
 
 - "idle-time-interval" --&gt; Specifies the time interval for which the system is idle after a configuration change on the system. At every configuration change, the system starts a countdown timer according to the value of this parameter. When this timer reaches zero, the system uploads the current running configuration file to the specified remote server.
@@ -473,18 +484,21 @@ To check your Port number:
 
 a) Click on Start Menu and type "Device Manager"
 
-b) Connect the USB-C cable to your laptop and the console port, then check whether the device appears in Device Manager.
+b) If you already connected your USB-C to the network device, then you may be able to locate your port as showing below. If you did not connect your USB-C to your laptop and to console port, then you need to do that in order to check if there is a driver or not.
 
+![Cheatsheet image (row 1090)](images/saos10-cheatsheet-img0_A1090.jpeg)
 
-c) If the driver is unknown or missing, right-click the device and select update driver.
+c) If your driver is showing as unknown/no driver, as in the screenshot above, then Right Click on the driver and select update driver.
 
+![Cheatsheet image (row 1113)](images/saos10-cheatsheet-img1_A1113.jpeg)
 
-d) In the update window, select the manual option (Browse my computer for drivers).
+d) Another window will appear and will ask you to update automatically or manually. Select the manual option (Browse my computer for drivers) as showing below.
 
+![Cheatsheet image (row 1118)](images/saos10-cheatsheet-img2_A1118.png)
 
 e) Keep that window open and Download & Unzip the driver on your machine: Silicon Labs CP2102 USB to UART (you should be able to google and find it)
 
-- Use a driver approved for your operating system and console adapter. If it is not recognized, contact your IT for assistance.
+- Generic Driver: This is a generic driver, and it is expected to work with majority of USB console, if this driver did not work either you have the driver provided from console cable vendor or contact your IT for assistance.
 
 f) Now go back to the window that you left previously and select the Unzipped folder and Click OK button.
 
@@ -492,15 +506,17 @@ g) Check box for "Includes subfolders" and click Next
 
 h) At this point the driver is updated:
 
+![Cheatsheet image (row 1145)](images/saos10-cheatsheet-img3_A1145.png)
 
-i) Return to Device Manager and find your COM port number.
+i) Return to the Device Manager window and you should see your COM Port Number, as below.
 
+![Cheatsheet image (row 1172)](images/saos10-cheatsheet-img4_A1172.png)
 
 **Step 3: Start your connection**
 
 At this point you will see your port number for serial connection, and you can use this info to start your session.
 
-Use the credentials supplied for your platform and change any initial password before placing the node into service.
+**Note - Login Credentials - For any new device, the username is diag and password is ciena123.**
 
 
 ### Loopback for remote management
@@ -521,7 +537,7 @@ management-plane default-source-ip interface lb0
 ```cli
 system aaa server-groups server-group TACACS-AUTH config name TACACS-AUTH type oc-aaa:TACACS
 system aaa server-groups server-group TACACS-AUTH servers server <IP-ADDRESS> config address <IP-ADDRESS> timeout 8
-system aaa server-groups server-group TACACS-AUTH servers server <IP-ADDRESS> tacacs config secret-key <SHARED-SECRET>
+system aaa server-groups server-group TACACS-AUTH servers server <IP-ADDRESS> tacacs config secret-key <TACACS-KEY>
 no system aaa authentication config authentication-method AUTH_LOC
 system aaa authentication config authentication-method TACACS-AUTH AUTH_LOC
 nacm enable-external-groups true
@@ -530,7 +546,7 @@ nacm enable-external-groups true
 **Sample server config**
 
 ```text
-key = <TACACS-SHARED-SECRET>
+key = <TACACS-KEY>
 group = diag {
 default service = permit
 service = exec {
@@ -559,8 +575,8 @@ priv-lvl = 0
 nacm-group = limited
 }
 }
-user = <USERNAME> {
-login = cleartext <PASSWORD>
+user = tbooth {
+login = cleartext ciena123
 member = diag
 }
 ```
@@ -595,11 +611,11 @@ Enable SNMP Traps (via 'snmp notify') to enable Dying Gasp via SNMP:
 ```cli
 snmp target "ISP1-AlarmTarget-1" target-params "ISP1-TargetParams" udp ip "<IP-ADDRESS>" prefix-length 32
 snmp target "ISP1-AlarmTarget-1" tag "ISP1-Tag"
-snmp target-params "ISP1-TargetParams" v2c security-name <SECURITY-NAME>
+snmp target-params "ISP1-TargetParams" v2c security-name "Trap-User1"
 snmp notify "ISP1-Trap1" tag "ISP1-Tag"
-snmp community <COMMUNITY-NAME> text-name <COMMUNITY-STRING> security-name <SECURITY-NAME>
-snmp usm local user <SECURITY-NAME>
-snmp vacm group "ISP1-GroupV2C" member <SECURITY-NAME> security-model v2c
+snmp community "Trap-Community" text-name "community123" security-name "Trap-User1"
+snmp usm local user "Trap-User1"
+snmp vacm group "ISP1-GroupV2C" member "Trap-User1" security-model v2c
 snmp vacm group "ISP1-GroupV2C" access "" "v2c" "no-auth-no-priv" read-view "ISP1-View" notify-view "ISP1-View"
 snmp vacm view "ISP1-View" include "iso"
 ```
@@ -1278,9 +1294,90 @@ If using Services with CFM enabled:
 - `sh cfm meps md-id <md-id> ma-id <name> local-mep-id <local-id>` - Great for seeing TX/RX Packets to confirm you have end-to-end connectivity.
 - `sh cfm delay-measurements md-id <md-id> ma-id <name> local-mep-id <local-id>` - Great for seeing Packet Latency and Jitter across the service.
 
-### Ethernet OAM and performance measurements
+### SOAM Example 1: Untagged CFM
 
-Configure CFM, Ethernet OAM, and performance-measurement sessions using the platform's CLI help and supported feature documentation. Before relying on measurements, verify both request and reply paths on the target platform.
+**SAOS8 - Untagged CFM - Service CVID 1337, CoreSVID 337 -- CCM, DMM, SLM on both endpoints**
+
+```cli
+virtual-switch create vs SOAMSample-unt-1337-tb
+virtual-switch set vs SOAMSample-unt-1337-tb description SOAMSample-unt-1337-tb
+cpu-interface sub-interface create cpu-subinterface SOAMSample-unt-1337-tb
+sub-port create sub-port 17_SOAMSample-unt-1337-tb_1 parent-port 17 classifier-precedence 100 resolved-cos-policy fixed-cos resolved-cos-profile fixed_40
+sub-port create sub-port 8_SOAMSample-unt-1337-tb_1 parent-port 8 classifier-precedence 1 ingress-l2-transform pop egress-l2-transform push-8100.337.map
+sub-port add sub-port 17_SOAMSample-unt-1337-tb_1 class-element 4 vtag-stack 1337
+sub-port add sub-port 8_SOAMSample-unt-1337-tb_1 class-element 4 vtag-stack 337
+virtual-switch interface attach sub-port 17_SOAMSample-unt-1337-tb_1 vs SOAMSample-unt-1337-tb
+virtual-switch interface attach sub-port 8_SOAMSample-unt-1337-tb_1 vs SOAMSample-unt-1337-tb
+virtual-switch interface attach cpu-subinterface SOAMSample-unt-1337-tb vs SOAMSample-unt-1337-tb
+cfm service create vs SOAMSample-unt-1337-tb remote-mep-aging on remote-mep-aging-time 300 ccm-interval 100ms alarm-time 0
+cfm service enable service SOAMSample-unt-1337-tb
+cfm mep create service SOAMSample-unt-1337-tb sub-port 17_SOAMSample-unt-1337-tb_1 type up ccm-ltm-priority 4 l2-transform no-op mepid 1
+cfm delay send service SOAMSample-unt-1337-tb local-mepid 1 mepid 2 test-id 4 iterate 0 priority 4
+cfm synthetic-loss send service SOAMSample-unt-1337-tb local-mepid 1 mepid 2 test-id 1 iterate 0 priority 4 frame-size 1400
+pm create sub-port 17_SOAMSample-unt-1337-tb_1 pm-instance 17_SOAMSample-unt-1337-tb_1 profile-type BasicTxRx
+pm create sub-port 8_SOAMSample-unt-1337-tb_1 pm-instance 8_SOAMSample-unt-1337-tb_1 profile-type BasicTxRx
+```
+
+**SAOS10 - Untagged CFM - Service CVID 1337, CoreSVID 337 -- CCM, DMM, SLM on both endpoints**
+
+```cli
+fds fd "SOAMSample-unt-1337-tb" description "SOAMSample-unt-1337-tb" mode vpws
+classifiers classifier "CLASSIFIER_337" filter-entry "classifier:vtag-stack" vtags "1" vlan-id 337
+classifiers classifier "CLASSIFIER_1337" filter-entry "classifier:vtag-stack" vtags "1" vlan-id 1337
+fps fp "8_SOAMSample-unt-1337-tb_1" fd-name "SOAMSample-unt-1337-tb" logical-port "8" classifier-list-precedence 1 stats-collection on classifier-list "CLASSIFIER_337"
+fps fp "8_SOAMSample-unt-1337-tb_1" ingress-l2-transform "ingressTransform" vlan-stack "1" pop-type
+fps fp "8_SOAMSample-unt-1337-tb_1" egress-l2-transform "egressTransform" vlan-stack "1" push-pcp map push-vid 337
+fps fp "17_SOAMSample-unt-1337-tb_1" fd-name "SOAMSample-unt-1337-tb" logical-port "17" map-policy outer-tag frame-to-cos-map "fixed_40" classifier-list-precedence 100 stats-collection on classifier-list "CLASSIFIER_1337"
+maintenance-domain "md3" name-type character-string name "md3" mhf-creation none id-permission chassis
+maintenance-domain "md3" maintenance-association "SOAMSample-unt-1337-tb" name-type character-string name "SOAMSample-unt-1337-tb" ccm-interval 100ms component-list "1" fd-name "SOAMSample-unt-1337-tb"
+maintenance-domain "md3" maintenance-association "SOAMSample-unt-1337-tb" maintenance-association-end-point "2" interface "17_SOAMSample-unt-1337-tb_1" direction up administrative-state true ccm-ltm-priority 4
+maintenance-domain "md3" maintenance-association "SOAMSample-unt-1337-tb" maintenance-association-end-point "2" continuity-check cci-enabled true fng-alarm-time 0
+maintenance-domain "md3" maintenance-association "SOAMSample-unt-1337-tb" maintenance-association-end-point "2" delay-measurements delay-measurement-config "1" operation-type create remote-mep-id "1" priority 4 start-time-type immediate stop-time-type none test-id 4
+maintenance-domain "md3" maintenance-association "SOAMSample-unt-1337-tb" maintenance-association-end-point "2" loss-measurements loss-measurement-config "1" operation-type create remote-mep-id "1" priority 4 frame-size 1400 start-time-type immediate stop-time-type none test-id 1
+```
+
+### SOAM Example 2: Tagged CFM
+
+**SAOS8 - Tagged CFM - Service CVID 1337, CoreSVID 337 -- CCM, DMM, SLM on both endpoints**
+
+```cli
+virtual-switch create vs SOAMSample-tag-1338-tb
+virtual-switch set vs SOAMSample-tag-1338-tb description SOAMSample-tag-1338-tb
+cpu-interface sub-interface create cpu-subinterface SOAMSample-tag-1338-tb
+sub-port create sub-port 17_SOAMSample-tag-1338-tb_1 parent-port 17 classifier-precedence 1 resolved-cos-policy fixed-cos resolved-cos-profile fixed_40
+sub-port create sub-port 8_SOAMSample-tag-1338-tb_1 parent-port 8 classifier-precedence 2 ingress-l2-transform pop egress-l2-transform push-8100.338.map
+sub-port add sub-port 17_SOAMSample-tag-1338-tb_1 class-element 4 vtag-stack 1338
+sub-port add sub-port 8_SOAMSample-tag-1338-tb_1 class-element 4 vtag-stack 338
+virtual-switch interface attach sub-port 17_SOAMSample-tag-1338-tb_1 vs SOAMSample-tag-1338-tb
+virtual-switch interface attach sub-port 8_SOAMSample-tag-1338-tb_1 vs SOAMSample-tag-1338-tb
+virtual-switch interface attach cpu-subinterface SOAMSample-tag-1338-tb vs SOAMSample-tag-1338-tb
+cfm service create vs SOAMSample-tag-1338-tb remote-mep-aging on remote-mep-aging-time 300 ccm-interval 100ms alarm-time 0
+cfm service enable service SOAMSample-tag-1338-tb
+cfm mep create service SOAMSample-tag-1338-tb sub-port 17_SOAMSample-tag-1338-tb_1 type up ccm-ltm-priority 4 mepid 1
+cfm delay send service SOAMSample-tag-1338-tb local-mepid 1 mepid 2 test-id 4 iterate 0 priority 4
+cfm synthetic-loss send service SOAMSample-tag-1338-tb local-mepid 1 mepid 2 test-id 1 iterate 0 priority 4 frame-size 1400
+pm create sub-port 17_SOAMSample-tag-1338-tb_1 pm-instance 17_SOAMSample-tag-1338-tb_1 profile-type BasicTxRx
+pm create sub-port 8_SOAMSample-tag-1338-tb_1 pm-instance 8_SOAMSample-tag-1338-tb_1 profile-type BasicTxRx
+```
+
+**SAOS10 - Tagged CFM - Service CVID 1337, CoreSVID 337 -- CCM, DMM, SLM on both endpoints**
+
+```cli
+fds fd "SOAMSample-tag-1338-tb" description "SOAMSample-tag-1338-tb" mode vpws
+classifiers classifier "CLASSIFIER_338" filter-entry "classifier:vtag-stack" vtags "1" vlan-id 338
+classifiers classifier "CLASSIFIER_1338" filter-entry "classifier:vtag-stack" vtags "1" vlan-id 1338
+fps fp "8_SOAMSample-tag-1338-tb_1" fd-name "SOAMSample-tag-1338-tb" logical-port "8" classifier-list-precedence 2 stats-collection on classifier-list "CLASSIFIER_338"
+fps fp "8_SOAMSample-tag-1338-tb_1" ingress-l2-transform "ingressTransform" vlan-stack "1" pop-type
+fps fp "8_SOAMSample-tag-1338-tb_1" egress-l2-transform "egressTransform" vlan-stack "1" push-pcp map push-vid 338
+fps fp "17_SOAMSample-tag-1338-tb_1" fd-name "SOAMSample-tag-1338-tb" logical-port "17" map-policy outer-tag frame-to-cos-map "fixed_40" classifier-list-precedence 1 stats-collection on classifier-list "CLASSIFIER_1338"
+maintenance-domain "md3" name-type character-string name "md3" mhf-creation none id-permission chassis
+maintenance-domain "md3" maintenance-association "SOAMSample-tag-1338-tb" name-type character-string name "SOAMSample-tag-1338-tb" ccm-interval 100ms component-list "1" fd-name "SOAMSample-tag-1338-tb"
+maintenance-domain "md3" maintenance-association "SOAMSample-tag-1338-tb" maintenance-association-end-point "2" interface "17_SOAMSample-tag-1338-tb_1" direction up administrative-state true ccm-ltm-priority 4
+maintenance-domain "md3" maintenance-association "SOAMSample-tag-1338-tb" maintenance-association-end-point "2" continuity-check cci-enabled true fng-alarm-time 0
+maintenance-domain "md3" maintenance-association "SOAMSample-tag-1338-tb" maintenance-association-end-point "2" delay-measurements delay-measurement-config "1" operation-type create remote-mep-id "1" priority 4 start-time-type immediate stop-time-type none test-id 4
+maintenance-domain "md3" maintenance-association "SOAMSample-tag-1338-tb" maintenance-association-end-point "2" l2-transform vlanid 1338
+maintenance-domain "md3" maintenance-association "SOAMSample-tag-1338-tb" maintenance-association-end-point "2" loss-measurements loss-measurement-config "1" operation-type create remote-mep-id "1" priority 4 frame-size 1400 start-time-type immediate stop-time-type none test-id 1
+```
 
 ### G.8032 ERP
 
@@ -1328,7 +1425,7 @@ dhcpv4-l2-relay-agent instance fd_v105 admin-status enabled option82 true existi
 ```
 
 - `dhcpv4-l2-relay-agent instance fd_v105 flow-point fd105-p13 trust-mode untrusted` - Apply DHCP Snooping. Apply "trusted" on FP facing your DHCP Server
-- `dhcpv4-l2-relay-agent instance fd_v105 flow-point fd105-p13 static-snooping-binding <MAC-ADDRESS> <IP-ADDRESS>` - I think these are optional
+- `dhcpv4-l2-relay-agent instance fd_v105 flow-point fd105-p13 static-snooping-binding 00:00:5e:00:53:01 <IP-ADDRESS>` - I think these are optional
 
 **DHCP L2 Relay Options**
 
@@ -1556,16 +1653,16 @@ snmp target <TargetName> tag <TargetTag>
 snmp notify <NotifyName> tag <TargetTag> type [ trap | inform ]
 ```
 
-**Sample SNMPv2c Config**
+**ISP1 Sample SNMPv2c Config**
 
 ```cli
 snmp agent admin-state enable
 snmp vacm view ISP1-View include iso
 snmp vacm view ISP1-View exclude snmpResearch
-snmp vacm group ISP1-GroupV2C member <SECURITY-NAME> security-model v2c
+snmp vacm group ISP1-GroupV2C member ISP1-Public security-model v2c
 snmp vacm group ISP1-GroupV2C access "" v2c no-auth-no-priv context-match exact read-view ISP1-View notify-view ISP1-View
-snmp community <COMMUNITY-NAME> text-name <COMMUNITY-STRING> security-name <SECURITY-NAME>
-snmp target-params ISP1-TargetParams v2c security-name <SECURITY-NAME>
+snmp community ISP1-Community text-name public security-name ISP1-Public
+snmp target-params ISP1-TargetParams v2c security-name ISP1-Public
 snmp target ISP1-AlarmTarget-1 target-params ISP1-TargetParams udp ip <IP-ADDRESS> prefix-length 32
 snmp target ISP1-AlarmTarget-1 retries 3
 snmp target ISP1-AlarmTarget-1 tag ISP1-Tag
@@ -1620,7 +1717,7 @@ The Zabbix community template supports SNMPv2c or SNMPv3 polling and SNMP traps 
 - Zabbix 7.4: https://github.com/zabbix/community-templates/tree/main/Network_Devices/Ciena/template_ciena_saos10_snmp/7.4
 - Source contribution and history: https://github.com/zabbix/community-templates/pull/880
 
-The template monitors system identity and inventory, CPU, memory, filesystems, interfaces, environmental sensors, transceiver diagnostics, software/modules, and traps. SAOS 6/8 use a different template.
+The template monitors system identity and inventory, CPU, memory, filesystems, interfaces, environmental sensors, transceiver diagnostics, software/modules, and traps. It was tested with SAOS 10.12 on 3984 and 5164 hardware. SAOS 6/8 use a different template.
 
 Example read-only SNMPv2c configuration with a Zabbix trap target (replace the angle-bracket values):
 
@@ -1646,21 +1743,21 @@ In Zabbix, import the matching YAML, add a host with an SNMP interface on UDP 16
 
 ```cli
 snmp agent admin-state enable
-snmp community <COMMUNITY-NAME> security-name <SECURITY-NAME> text-name <COMMUNITY-STRING>
+snmp community t0 security-name cienaSecurityV1 text-name cienaV1Community
 snmp vacm view cienaAll include internet
 snmp vacm group cienaGroup access "" v1 no-auth-no-priv context-match exact notify-view cienaAll
-snmp vacm group cienaGroup member <SECURITY-NAME> security-model v1
-snmp target-params TestParams v1 security-name <SECURITY-NAME>
+snmp vacm group cienaGroup member cienaSecurityV1 security-model v1
+snmp target-params TestParams v1 security-name cienaSecurityV1
 ```
 
 **Trap**
 
 ```cli
-snmp community <COMMUNITY-NAME> security-name <SECURITY-NAME> text-name <COMMUNITY-STRING>
+snmp community t0 security-name cienaSecurityV1 text-name cienaV1Community
 snmp vacm view cienaAll include internet
 snmp vacm group cienaGroup access "" v1 no-auth-no-priv context-match exact notify-view cienaAll
-snmp vacm group cienaGroup member <SECURITY-NAME> security-model v1
-snmp target-params TestParams v1 security-name <SECURITY-NAME>
+snmp vacm group cienaGroup member cienaSecurityV1 security-model v1
+snmp target-params TestParams v1 security-name cienaSecurityV1
 snmp target TestTarget target-params TestParams udp ip <x.x.x.x>
 snmp target TestTarget tag TestTag
 ```
@@ -1670,21 +1767,21 @@ snmp target TestTarget tag TestTag
 **Get**
 
 ```cli
-snmp community <COMMUNITY-NAME> security-name <SECURITY-NAME> text-name <COMMUNITY-STRING>
+snmp community t1 security-name cienaSecurityV2c text-name <SNMP-COMMUNITY>
 snmp vacm view cienaAll include internet
-snmp vacm group cienaGroupV2c member <SECURITY-NAME> security-model v2c
+snmp vacm group cienaGroupV2c member cienaSecurityV2c security-model v2c
 snmp vacm group cienaGroupV2c access "" v2c no-auth-no-priv context-match exact notify-view cienaAll
 ```
 
 **Trap**
 
 ```cli
-snmp community <COMMUNITY-NAME> security-name <SECURITY-NAME> text-name <COMMUNITY-STRING>
+snmp community t1 security-name cienaSecurityV2c text-name <SNMP-COMMUNITY>
 snmp vacm view cienaAll include internet
 snmp vacm group cienaGroupV2c access "" v2c no-auth-no-priv context-match exact notify-view cienaAll
-snmp vacm group cienaGroupV2c member <SECURITY-NAME> security-model v2c
+snmp vacm group cienaGroupV2c member cienaSecurityV2c security-model v2c
 snmp target TestTarget1 target-params TestParamsV2c udp ip <x.x.x.x>
-snmp target-params TestParamsV2c v2c security-name <SECURITY-NAME>
+snmp target-params TestParamsV2c v2c security-name cienaSecurityV2c
 snmp target TestTarget1 tag TestTag
 snmp notify Test-NOTIFY type trap tag TestTag
 ```
@@ -1692,12 +1789,12 @@ snmp notify Test-NOTIFY type trap tag TestTag
 **Inform**
 
 ```cli
-snmp community <COMMUNITY-NAME> security-name <SECURITY-NAME> text-name <COMMUNITY-STRING>
+snmp community t1 security-name cienaSecurityV2c text-name <SNMP-COMMUNITY>
 snmp vacm view cienaAll include internet
 snmp vacm group cienaGroupV2c access "" v2c no-auth-no-priv context-match exact notify-view cienaAll
-snmp vacm group cienaGroupV2c member <SECURITY-NAME> security-model v2c
+snmp vacm group cienaGroupV2c member cienaSecurityV2c security-model v2c
 snmp target TestTarget1 target-params TestParamsV2c udp ip <x.x.x.x>
-snmp target-params TestParamsV2c v2c security-name <SECURITY-NAME>
+snmp target-params TestParamsV2c v2c security-name cienaSecurityV2c
 snmp target TestTarget1 tag TestTag
 snmp notify Test-NOTIFY type inform tag TestTag
 ```
@@ -1710,11 +1807,11 @@ User-based Security Model (USM) for Authentication and Encryption services.
 
 First, define the local users with different privilege levels
 
-The keys used in this example are regular strings converted into a HEX format.
+Replace the placeholders with unique secrets in the required HEX format. Follow your security policy for authentication and privacy protocols.
 
-- MD5 authentication key - <AUTH-KEY-HEX>
+- MD5 Key - `<AUTH-PASSPHRASE>` - `<AUTH-KEY-HEX>`
 
-- DES privacy key - <PRIVACY-KEY-HEX>
+- DES Key - `<PRIVACY-PASSPHRASE>` - `<PRIVACY-KEY-HEX>`
 
 Second, define the Read Access and MIB View privileges for each user.
 
@@ -1777,14 +1874,14 @@ Users are defined as remote users and the snmpEngineID of the manager should be 
 SNMP Inform are enabled by specifying the type as "inform" whereas type "trap" will be used for SNMP traps.
 
 ```cli
-snmp usm remote <ENGINE-ID> user cienaNoAuthNoPrivUser
+snmp usm remote <engine-id xx:xx:xx:xx:xx:xx:xx:xx:xx> user cienaNoAuthNoPrivUser
 exit
 exit
 exit
 exit
-snmp usm remote <ENGINE-ID> user cienaAuthNoPrivUser auth md5 key <AUTH-KEY-HEX>
-snmp usm remote <ENGINE-ID> user cienaAuthPrivUser auth md5 key <AUTH-KEY-HEX>
-snmp usm remote <ENGINE-ID> user cienaAuthPrivUser priv des key <PRIVACY-KEY-HEX>
+snmp usm remote <engine-id xx:xx:xx:xx:xx:xx:xx:xx:xx> user cienaAuthNoPrivUser auth md5 key <AUTH-KEY-HEX>
+snmp usm remote <engine-id xx:xx:xx:xx:xx:xx:xx:xx:xx> user cienaAuthPrivUser auth md5 key <AUTH-KEY-HEX>
+snmp usm remote <engine-id xx:xx:xx:xx:xx:xx:xx:xx:xx> user cienaAuthPrivUser priv des key <AUTH-KEY-HEX>
 snmp vacm group cienaV3Group access "" usm no-auth-no-priv context-match exact notify-view cienaAll
 snmp vacm group cienaV3Group access "" usm auth-no-priv context-match exact notify-view cienaAll
 snmp vacm group cienaV3Group access "" usm auth-priv context-match exact notify-view cienaAll

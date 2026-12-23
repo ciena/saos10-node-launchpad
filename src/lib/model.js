@@ -1,5 +1,5 @@
 /* Shared builder state and highlighting. Click selections take precedence over transient hover. */
-import { generate, normalize, defaults } from '../generator/l2evc.js';
+import { generate, normalize, defaults, DEVICE_392X } from '../generator/l2evc.js';
 import { get, set } from '../schema/l2-fields.js';
 
 export class Model {
@@ -14,7 +14,7 @@ export class Model {
   get(path) { return get(this.input, path); }
   set(path, value) {
     set(this.input, path, value);
-    if (/^(left|right)\.fixedCos$/.test(path)) {
+    if (/^(left|right)\.fixedCos$/.test(path) && this.input.device !== DEVICE_392X) {
       if (/^[0-7]$/.test(String(value)))
         set(this.input, path.replace('.fixedCos', '.mapPolicy'), 'outer-tag');
       else if (value === '(disabled)')

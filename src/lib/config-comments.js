@@ -20,7 +20,7 @@ const sections = [
   [/^vlan\b/, 'VLAN: configure service membership and tagging.'],
 ];
 
-/** Add section descriptions without changing generated commands. */
+/** Add section descriptions without restoring workbook placeholders or changing commands. */
 export function withInlineComments(lines, enabled = false) {
   const result = [];
   let previous = '';

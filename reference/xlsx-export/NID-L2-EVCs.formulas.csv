@@ -1,0 +1,247 @@
+cell,formula,cached_value
+H1,"=_xlfn.CONCAT("" 'Left' Port ("",D4,"")"")", 'Left' Port (UNI)
+L1,"=_xlfn.CONCAT(""'Left' Flow Point ("",D4,"")"")",'Left' Flow Point (UNI)
+S1,"=_xlfn.CONCAT(""'Right' Flow Point ("",D7,"")"")",'Right' Flow Point (UNI)
+W1,"=_xlfn.CONCAT(""'Right' Port ("",D7,"")"")",'Right' Port (UNI)
+P2,"=_xlfn.CONCAT(""FD Type : "",IF(D48=""ELINE"",""VPWS"",""VPLS""))",FD Type : VPLS
+P3,"=IF(D3=""392x"",_xlfn.CONCAT(""FD's SVID : "",D10),"""")",
+E4,"=IF(AND(D4=""ENNI"",OR(D51=""Yes"",D52=""Yes"")),""ERROR: ENNI can NOT be Untagged/AllTags (See Cells D51-52)"",IF(D3=""3931, 394x, 398x, 51xx, 81xx"",IF(D4=""UNI"","" <<-- UNI performs no L2 Transforms"","" <<-- ENNI push/pops Transport Outer Tag (SVLAN)""),""""))", <<-- UNI performs no L2 Transforms
+E5,"=IF(D5=""LAG"","" <<-- Be sure to populate LAG Name variable below"","""")",
+C6,"=IF(D4=""UNI"",""UNI VLAN"",""ENNI SVLAN"")",UNI VLAN
+E6,"=IF(AND(D4=""UNI"",D7=""UNI"",OR(D51<>D62,D52<>D63,D6<>D9)),""ERROR: For UNI to UNI, VLANs, Untagged (D51,D62), and AllTags (D52,D63) must match"",IF(OR(D51=""Yes"",D52=""Yes""),"" <<-- Unused when Untagged/AllTags set (See Cells D51-52)"",""""))",
+E7,"=IF(AND(D7=""ENNI"",OR(D62=""Yes"",D63=""Yes"")),""ERROR: ENNI can NOT be Untagged/AllTags (See Cells D62-63)"",IF(D3=""3931, 394x, 398x, 51xx, 81xx"",IF(D7=""UNI"","" <<-- UNI performs no L2 Transforms"","" <<-- ENNI push/pops Transport Outer Tag (SVLAN)""),""""))", <<-- UNI performs no L2 Transforms
+E8,"=IF(D8=""LAG"","" <<-- Be sure to populate LAG Name variable below"","""")",
+C9,"=IF(D7=""UNI"",""UNI VLAN"",""ENNI SVLAN"")",UNI VLAN
+E9,"=IF(AND(D4=""UNI"",D7=""UNI"",OR(D51<>D62,D52<>D63,D6<>D9)),""ERROR: For UNI to UNI, VLANs, Untagged (D51,D62), and AllTags (D52,D63) must match"",IF(OR(D62=""Yes"",D63=""Yes""),"" <<-- Unused when Untagged/AllTags set (See Cells D62-63)"",""""))",
+B10,"=IF(D3=""392x"",""FD SVLAN"","""")",
+E10,"=IF(D3=""392x"","" <<-- Allocates Broadcast Domain inside node (392x-only)"","" <<-- Unused for this Device Type (Cell D3)"")", <<-- Unused for this Device Type (Cell D3)
+G11,"=IF(AND(D4=""ENNI"",OR(D51=""Yes"",D52=""Yes"")),""ERROR: ENNI can NOT be Untagged/AllTags (See Cells D87-88)!"","""")",
+C12,"=IF(D55=""(disabled)"",""# left blank, b/c 'Left' Fixed CoS disabled"",IF(D3=""392x"",_xlfn.CONCAT(""logical-ports logical-port "",D77,"" fixed-cos "",D55*8,"" fixed-color green""),""# left blank, b/c non-392x device selected""))","# left blank, b/c 'Left' Fixed CoS disabled"
+G12,"=IF(D52=""Yes"",""cXXX"",IF(D51=""Yes"",""Untagged"",IF(D4=""ENNI"",IF(AND(D7=""UNI"",D62<>""Yes""),_xlfn.CONCAT(""s"",D6,"":c"",D9),IF(D62<>""Yes"",_xlfn.CONCAT(""s"",D6,"":cXXX""),_xlfn.CONCAT(""c"",D6))),_xlfn.CONCAT(""c"",D6))))",c101
+K12,"=IF(D51=""Yes"",""Untagged"",IF(D52=""Yes"",""AllTags"",D6))",101
+N12,"=IF(AND(G12=""Untagged"",D3=""392x""),_xlfn.CONCAT(""c"",D80),
+IF(AND(G12=""Untagged"",D3<>""392x""),""Untagged"",
+IF(
+    OR(
+        AND(D79 = ""pop-type"", D7 = ""ENNI""),
+        AND(D79 = ""pop-type"", D4 = ""UNI"")
+    ),
+    ""cXXX"",
+    IF(
+        D79 = ""push-vid"",
+        _xlfn.CONCAT(""s"", D80, "":"", G12),
+        IF(
+            AND(D79 = ""pop-type"", D4 = ""ENNI""),
+            _xlfn.CONCAT(""c"", D9),
+            IF(
+                D79 = ""stamp-vid-value"",
+                IF(
+                    D4 = ""UNI"",
+                    _xlfn.CONCAT(""c"", D80),
+                    IF(
+                        D7 = ""ENNI"",
+                        _xlfn.CONCAT(""s"", D80, "":"", ""cXXX""),
+                        _xlfn.CONCAT(""s"", D80, "":"", ""c"", D9)
+                    )
+                ),
+                _xlfn.CONCAT(""c"", D6)
+            )
+        )
+    )
+)))",c101
+Y12,=T12,c101
+C13,"=IF(D66=""(disabled)"",""# left blank, b/c 'Right' Fixed CoS disabled"",IF(D3=""392x"",_xlfn.CONCAT(""logical-ports logical-port "",F77,"" fixed-cos "",D66*8,"" fixed-color green""),""# left blank, b/c non-392x device selected""))","# left blank, b/c 'Right' Fixed CoS disabled"
+N13,"=IF(D79=""no-op"",""No Ingress L2 Transform"",_xlfn.CONCAT(""Ingress L2 Transform ("",D82,"")""))",No Ingress L2 Transform
+P13,"=_xlfn.CONCAT(""L2 Switching"",IF(D3=""392x"",_xlfn.CONCAT("" with SVLAN : "",D10),""""))",L2 Switching
+S13,"=IF(F83=""no-op"",""No Egress L2 Action"",_xlfn.CONCAT(""Egress L2 Transform ("",F86,"")""))",No Egress L2 Action
+C14,"=IF(D51=""No"",IF(D62=""No"",""# left blank, b/c Untagged not enabled (below)"",""classifiers classifier CLASSIFIER_4096 filter-entry classifier:vtag-stack untagged-exclude-priority-tagged true""),""classifiers classifier CLASSIFIER_4096 filter-entry classifier:vtag-stack untagged-exclude-priority-tagged true"")","# left blank, b/c Untagged not enabled (below)"
+C15,"=IF(AND(D52=""No"",D63=""No""),""# left blank, b/c AllTags not enabled (below)"",""classifiers classifier CLASSIFIER_4097 filter-entry classifier:vtag-stack any vtags 1"")","# left blank, b/c AllTags not enabled (below)"
+G15,=L15,c101
+L15,"=IF(D52=""Yes"",""cXXX"",IF(D51=""Yes"",""Untagged"",IF(D3=""392x"",
+IF(D83=""pop-type"",
+_xlfn.CONCAT(""c"",D6),
+IF(D83=""push-vid"",
+IF(S15=""untagged"",
+_xlfn.CONCAT(""c"",D84),
+_xlfn.CONCAT(""s"",D84,"":"",S15)
+),
+IF(D83=""stamp-vid-value"",
+IF(D7=""ENNI"",
+_xlfn.CONCAT(""s"",D84,"":cXXX""),
+_xlfn.CONCAT(""s"",D84,"":c"",D9)
+),
+S15
+)
+)
+),
+IF(D83=""pop-type"",
+""untagged"",
+IF(D83=""push-vid"",
+IF(S15=""untagged"",
+_xlfn.CONCAT(""c"",D84),
+_xlfn.CONCAT(""s"",D84,"":"",S15)
+),
+S15
+)
+)
+)))",c101
+S15,"=IF(F79=""pop-type"",
+IF(LEFT(Y15,1)=""c"",
+""Untagged"",
+IF(D4=""ENNI"",""cXXX"",_xlfn.CONCAT(""c"",D6))
+),
+IF(F79=""push-vid"",
+IF(Y15=""untagged"",
+_xlfn.CONCAT(""c"",F80),
+_xlfn.CONCAT(""s"",F80,"":"",Y15)
+),
+IF(F83=""stamp-vid-value"",
+IF(D7=""UNI"",
+_xlfn.CONCAT(""c"",F80),
+IF(D4=""ENNI"",
+_xlfn.CONCAT(""s"",F80,"":cXXX""),
+_xlfn.CONCAT(""s"",F80,"":c"",D6)
+)
+),
+IF(F79=""no-op"",Y15,
+_xlfn.CONCAT(""s"",F80,"":c"",D6)
+)
+)
+))",c101
+V15,"=IF(D62=""Yes"",""Untagged"",IF(D63=""Yes"",""AllTags"",D9))",101
+Y15,=Y12,c101
+C16,"=IF(OR(D53=""Yes"",D64=""Yes""),""classifiers classifier CLASSIFIER_L2cp filter-entry classifier:vtag-stack l2cp-exclude-priority-tagged false"",""# left blank, b/c L2CP not enabled (below)"")","# left blank, b/c L2CP not enabled (below)"
+K16,"=IF(D83=""no-op"",""No Egress L2 Action"",_xlfn.CONCAT(""Egress L2 Transform ("",D86,"")""))",No Egress L2 Action
+S16,"=IF(F79=""no-op"",""No Ingress L2 Action"",_xlfn.CONCAT(""Ingress L2 Transform ("",F82,"")""))",No Ingress L2 Action
+C17,"=IF(OR(D6=D9,D62=""Yes"",D63=""Yes"",D62=""Yes"",D51=""Yes"",D52=""Yes""),""# left blank, b/c 'Left' and 'Right' VLANs match or using Untagged/AllTags"",_xlfn.CONCAT(""classifiers classifier CLASSIFIER_"",D6,"" filter-entry classifier:vtag-stack vtags 1 vlan-id "",D6))","# left blank, b/c 'Left' and 'Right' VLANs match or using Untagged/AllTags"
+C18,"=IF(OR(AND(D51=""Yes"",D62=""Yes""),AND(D52=""Yes"",D63=""Yes"")),""# left blank, b/c using UNI-to-UNI Untagged/AllTags"",_xlfn.CONCAT(""classifiers classifier CLASSIFIER_"",D9,"" filter-entry classifier:vtag-stack vtags 1 vlan-id "",D9))",classifiers classifier CLASSIFIER_101 filter-entry classifier:vtag-stack vtags 1 vlan-id 101
+C19,"=_xlfn.CONCAT(""fds fd "",E75,"" description "",D2,"" mode "",IF(D48=""ELAN"",""vpls"",""vpws""),IF(OR(D53=""Yes"",D64=""Yes""),_xlfn.CONCAT("" l2cp-profile "",D49),""""),IF(D3=""392x"",_xlfn.CONCAT("" vlan-id "",D10),""""),IF(AND(D58=""(disabled)"",D69=""(disabled)""),"""","" pfg-profile default-pfg-profile""))",fds fd test1 description test1 mode vpls
+C20,"=_xlfn.CONCAT(""fps fp "",D78,"" fd-name "",E75,"" logical-port "",D77,"" classifier-list-precedence 100 stats-collection on classifier-list"",IF(D52=""Yes"","" CLASSIFIER_4097"",""""),IF(D51=""Yes"","" CLASSIFIER_4096"",""""),IF(AND(D52=""No"",D51=""No""),_xlfn.CONCAT("" CLASSIFIER_"",D6),""""),IF(D53=""Yes"","" CLASSIFIER_L2cp"",""""))",fps fp fp1_test1 fd-name test1 logical-port 1 classifier-list-precedence 100 stats-collection on classifier-list CLASSIFIER_101
+C21,"=IF(D79=""no-op"",_xlfn.CONCAT(""# left blank, b/c no need for ingress-l2-transform for "",D78),IF(D79=""push-vid"",_xlfn.CONCAT(""fps fp "",D78,"" ingress-l2-transform "",D82,"" vlan-stack 1 push-tpid "",D81,"" push-vid "",D80),IF(D79=""stamp-vid-value"",_xlfn.CONCAT(""fps fp "",D78,"" ingress-l2-transform "",D82,"" vlan-stack 1 "",IF(D3=""392x"","""",_xlfn.CONCAT(""stamp-tpid "",D81,"" "")),""stamp-pcp map stamp-vid-value "",D80),_xlfn.CONCAT(""fps fp "",D78,"" ingress-l2-transform "",D82,"" vlan-stack 1 pop-type ""))))","# left blank, b/c no need for ingress-l2-transform for fp1_test1"
+C22,"=IF(D83=""no-op"",_xlfn.CONCAT(""# left blank, b/c no need for egress-l2-transform for "",D78),IF(D83=""push-vid"",_xlfn.CONCAT(""fps fp "",D78,"" egress-l2-transform "",D86,"" vlan-stack 1 push-tpid "",D85,"" push-vid "",D84),IF(D83=""stamp-vid-value"",_xlfn.CONCAT(""fps fp "",D78,"" egress-l2-transform "",D86,"" vlan-stack 1 stamp-tpid "",D85,"" stamp-pcp map stamp-vid-value "",D84),_xlfn.CONCAT(""fps fp "",D78,"" egress-l2-transform "",D86,"" vlan-stack 1 pop-type ""))))","# left blank, b/c no need for egress-l2-transform for fp1_test1"
+C23,"=_xlfn.LET( _xlpm.baseCmd, ""fps fp "" & D78, _xlpm.meter, IF(D54="""", """", "" meter-profile "" & D54), _xlpm.frameToCos, IF(OR(D56="""", D56=""(disabled)""), "" frame-to-cos-map fixed_"" & (N(D55)*8), "" frame-to-cos-map "" & D56), _xlpm.mapPolicy, IF(OR(D3=""392x"", D4=""ENNI"", AND(D55=""(disabled)"",D56="""")), """", "" map-policy outer-tag"" & _xlpm.frameToCos), _xlpm.cosToFrame, IF(D57="""", """", "" cos-to-frame-map "" & D57), _xlpm.pfgGroup, IF(D58=""(disabled)"", """", "" pfg-group "" & D58), _xlpm.extras, _xlpm.meter & _xlpm.mapPolicy & _xlpm.cosToFrame & _xlpm.pfgGroup, IF(_xlpm.extras="""", ""# left blank, b/c extras not enabled (below)"", _xlpm.baseCmd & _xlpm.extras) )","# left blank, b/c extras not enabled (below)"
+C24,"=_xlfn.CONCAT(""fps fp "",F78,"" fd-name "",E75,"" logical-port "",F77,"" classifier-list-precedence 100 stats-collection on classifier-list"",IF(D63=""Yes"","" CLASSIFIER_4097"",""""),IF(D62=""Yes"","" CLASSIFIER_4096"",""""),IF(AND(D63=""No"",D62=""No""),_xlfn.CONCAT("" CLASSIFIER_"",D9),""""),IF(D64=""Yes"","" CLASSIFIER_L2cp"",""""))",fps fp fp2_test1 fd-name test1 logical-port 2 classifier-list-precedence 100 stats-collection on classifier-list CLASSIFIER_101
+C25,"=IF(F79=""no-op"",_xlfn.CONCAT(""# left blank, b/c no need for ingress-l2-transform for "",F78),IF(F79=""push-vid"",_xlfn.CONCAT(""fps fp "",F78,"" ingress-l2-transform "",F82,"" vlan-stack 1 push-tpid "",F81,"" push-vid "",F80),IF(F79=""stamp-vid-value"",_xlfn.CONCAT(""fps fp "",F78,"" ingress-l2-transform "",F82,"" vlan-stack 1 "",IF(D3=""392x"","""",_xlfn.CONCAT(""stamp-tpid "",F81,"" "")),""stamp-pcp map stamp-vid-value "",F80),_xlfn.CONCAT(""fps fp "",F78,"" ingress-l2-transform "",F82,"" vlan-stack 1 pop-type ""))))","# left blank, b/c no need for ingress-l2-transform for fp2_test1"
+C26,"=IF(F83=""no-op"",_xlfn.CONCAT(""# left blank, b/c no need for egress-l2-transform for "",F78),IF(F83=""push-vid"",_xlfn.CONCAT(""fps fp "",F78,"" egress-l2-transform "",F86,"" vlan-stack 1 push-tpid "",F85,"" push-vid "",F84),IF(F83=""stamp-vid-value"",_xlfn.CONCAT(""fps fp "",F78,"" egress-l2-transform "",F86,"" vlan-stack 1 stamp-tpid "",F85,"" stamp-pcp map stamp-vid-value "",F84),_xlfn.CONCAT(""fps fp "",F78,"" egress-l2-transform "",F86,"" vlan-stack 1 pop-type ""))))","# left blank, b/c no need for egress-l2-transform for fp2_test1"
+C27,"=_xlfn.LET(
+    _xlpm.baseCmd, ""fps fp "" & F78,
+    _xlpm.meter, IF(D65="""", """", "" meter-profile "" & D65),
+
+    _xlpm.frameToCos, IF(C55=""(disabled)"", """", IF(D67="""", "" frame-to-cos-map fixed_"" & (N(D66)*8), "" frame-to-cos-map "" & D67)),
+
+    _xlpm.mapPolicy, IF(OR(D3=""392x"", D7=""ENNI"", AND(D66=""(disabled)"",D67="""")), """", "" map-policy outer-tag"" & _xlpm.frameToCos),
+    _xlpm.cosToFrame, IF(D68="""", """", "" cos-to-frame-map "" & D68),
+    _xlpm.pfgGroup, IF(D69=""(disabled)"", """", "" pfg-group "" & D69),
+
+    _xlpm.extras, _xlpm.meter & _xlpm.mapPolicy & _xlpm.cosToFrame & _xlpm.pfgGroup,
+
+    IF(_xlpm.extras="""", ""# left blank, b/c extras not enabled (below)"", _xlpm.baseCmd & _xlpm.extras)
+)","# left blank, b/c extras not enabled (below)"
+C28,"=IF(D3=""392x"","""",_xlfn.CONCAT(""# ?? If CLI ERRORS on 'frame-to-cos-map' cfg, you might need to cfg the 'fixed_XX' profile, globally. See ~Row152.""))","# ?? If CLI ERRORS on 'frame-to-cos-map' cfg, you might need to cfg the 'fixed_XX' profile, globally. See ~Row152."
+C32,"=_xlfn.CONCAT(""show run config | grep "",D2)",show run config | grep test1
+C33,"=_xlfn.CONCAT(""show flow-points flow-point fp"",D5,""_"",D2)",show flow-points flow-point fp1_test1
+C34,"=_xlfn.CONCAT(""show flow-points flow-point fp"",D8,""_"",D2)",show flow-points flow-point fp2_test1
+C35,"=_xlfn.CONCAT(""show ettps ettp "",D5,"" statistics"")",show ettps ettp 1 statistics
+C36,"=_xlfn.CONCAT(""show ettps ettp "",D8,"" statistics"")",show ettps ettp 2 statistics
+C37,"=IF(D48=""ELAN"",_xlfn.CONCAT(""show mac-fdbs forwarding-domain "",D2),""# No MAC Table to view (not supported on ELINE/VPWS service, see ~Row84 below)"")",show mac-fdbs forwarding-domain test1
+C40,"=_xlfn.CONCAT(""no maintenance-d "",D130,"" maintenance-a "",D129)",no maintenance-d md3 maintenance-a test1
+C41,"=_xlfn.CONCAT(""no fps fp "",F78)",no fps fp fp2_test1
+C42,"=_xlfn.CONCAT(""no fps fp "",D78)",no fps fp fp1_test1
+C43,"=_xlfn.CONCAT(""no fds fd "",E75)",no fds fd test1
+C44,"=_xlfn.CONCAT(""no classifiers classifier CLASSIFIER_"",D6)",no classifiers classifier CLASSIFIER_101
+C45,"=IF(D6=D9,"""",_xlfn.CONCAT(""no classifiers classifier CLASSIFIER_"",D9))",
+E45,"=IF(D6=D9,"""",""<< -- Might not allow deletion if other FPs using it"")",
+B49,"=IF(D53=""Yes"",""L2CP Profile Name"",""(ignored)"")",(ignored)
+F49,"=IF(OR(D53=""Yes"",D64=""Yes""),"" <<-- L2CP Profile must be already be configured in node (see CTB2_HIGH sample below)"","""")",
+C50,"=IF(D5=""LAG"","" LAG Name (required)"",""(ignored)"")",(ignored)
+F50,"=IF(D5=""LAG"","" <<-- Required field if Logical Port is LAG"",""(ignored, if not using Logical Port is not LAG)"")","(ignored, if not using Logical Port is not LAG)"
+F53,"=IF(D53=""Yes"","" <<-- Typically, only used on EPL UNI Endpoints. Set 'L2CP Profile Name' (4 rows up)."","" <<-- Typically, only used on EPL UNI Endpoints."")"," <<-- Typically, only used on EPL UNI Endpoints."
+F55,"=IF(D3=""392x"","""",IF(OR(D55=""(disabled)"",D55=""""),"""",_xlfn.CONCAT("" NOTE: Click here for required global FixedCoS Profile 'fixed_"",D55*8,""' config"")))",FixedCoSLeft
+F56,"=IF(OR(D3=""392x"",D55=""(disabled)""),"""",IF(D56="""",_xlfn.CONCAT("" <<-- If blank, 'fixed_"",D55*8,""' used, since FixedCoS field="",D55,"" (see previous row)""),""""))",
+F58,"=IF(AND(D58=""leaf"",D69=""leaf""),"" <<-- WARNING: At least one FP should be root"",IF(AND(D69=""(disabled)"",NOT(D58=""(disabled)"")),"" <<-- WARNING: Configure 'Right' FP's PFG (below), as well."",""""))",
+C61,"=IF(D8=""LAG"","" LAG Name (required)"",""(ignored)"")",(ignored)
+F61,"=IF(D8=""LAG"","" <<-- Required field if Logical Port is LAG"",""(ignored, if not using Logical Port is not LAG)"")","(ignored, if not using Logical Port is not LAG)"
+F64,"=IF(D64=""Yes"","" <<-- Typically, only used on EPL UNI Endpoints. Set 'L2CP Profile Name' (15 rows up)."","" <<-- Typically, only used on EPL UNI Endpoints."")"," <<-- Typically, only used on EPL UNI Endpoints."
+F66,"=IF(D3=""392x"","""",IF(OR(D66=""(disabled)"",D66=""""),"""",IF(D55=D66,"""",_xlfn.CONCAT("" NOTE: Click here for required global FixedCoS Profile 'fixed_"",D66*8,""' config""))))",FixedCoSRight
+F67,"=IF(OR(D3=""392x"",D66=""(disabled)""),"""",IF(D67="""",_xlfn.CONCAT("" <<-- If blank, 'fixed_"",D66*8,""' used, since FixedCoS field="",D66,"" (see previous row)""),""""))",
+F69,"=IF(AND(D58=""leaf"",D69=""leaf""),"" <<-- WARNING: At least one FP should be root"",IF(AND(D58=""(disabled)"",NOT(D69=""(disabled)"")),"" <<-- WARNING: Configure 'Left' FP's PFG (above), as well."",""""))",
+E75,=D2,test1
+D77,"=IF(D5=""LAG"",D50,D5)",1
+F77,"=IF(D8=""LAG"",D61,D8)",2
+D78,"=_xlfn.CONCAT(""fp"",SUBSTITUTE(IF(D5=""LAG"",D50,D5),""/"",""_""),""_"",D2)",fp1_test1
+F78,"=_xlfn.CONCAT(""fp"",SUBSTITUTE(IF(D8=""LAG"",D61,D8),""/"",""_""),""_"",D2)",fp2_test1
+D79,"=IF(D3=""392x"",IF(D4=""UNI"",""push-vid"",IF(D6=D10,""no-op"",""stamp-vid-value"")),IF(D4=""UNI"",""no-op"",""pop-type""))",no-op
+F79,"=IF(D3=""392x"",IF(D7=""UNI"",""push-vid"",IF(D9=D10,""no-op"",""stamp-vid-value"")),IF(D7=""UNI"",""no-op"",""pop-type""))",no-op
+C80,"=IF(D79=""push-vid"",""Ingress SVLAN to Push"",IF(D79=""stamp-vid-value"",""Ingress FD VLAN to Stamp"",""(unused)""))",(unused)
+D80,=D10,83
+E80,"=IF(F79=""push-vid"",""Ingress VLAN to Push"",IF(F79=""stamp-vid-value"",""Ingress FD VLAN to Stamp"",""(unused)""))",(unused)
+F80,=D10,83
+C81,"=IF(OR(D79=""push-vid"",AND(NOT(D3=""392x""),D79=""stamp-vid-value"")),""Egress TPID Value"",""(unused)"")",(unused)
+E81,"=IF(OR(F79=""push-vid"",AND(NOT(D3=""392x""),F79=""stamp-vid-value"")),""Ingress TPID Value"",""(unused)"")",(unused)
+C82,"=IF(D79=""no-op"",""(unused)"",""Ingress L2-xForm Name"")",(unused)
+D82,"=IF(D79=""push-vid"",_xlfn.CONCAT(""ingressPush"",D80),IF(D79=""pop-type"",""ingressPop"",IF(D79=""stamp-vid-value"",_xlfn.CONCAT(""ingressStamp"",D80),"""")))",
+E82,"=IF(F79=""no-op"",""(unused)"",""Ingress L2-xForm Name"")",(unused)
+F82,"=IF(F79=""push-vid"",_xlfn.CONCAT(""ingressPush"",F80),IF(F79=""pop-type"",""ingressPop"",IF(F79=""stamp-vid-value"",_xlfn.CONCAT(""ingressStamp"",F80),"""")))",
+D83,"=IF(D3=""392x"",IF(D4=""UNI"",""pop-type"",IF(D6=D10,""no-op"",""stamp-vid-value"")),IF(D4=""UNI"",""no-op"",""push-vid""))",no-op
+F83,"=IF(D3=""392x"",IF(D7=""UNI"",""pop-type"",IF(D9=D10,""no-op"",""stamp-vid-value"")),IF(D7=""UNI"",""no-op"",""push-vid""))",no-op
+C84,"=IF(D83=""push-vid"",""Egress SVLAN to Push"",IF(D83=""stamp-vid-value"",""Egress FD VLAN to Stamp"",""(unused)""))",(unused)
+D84,=D6,101
+E84,"=IF(F83=""push-vid"",""Egress SVLAN to Push"",IF(F83=""stamp-vid-value"",""Egress FD VLAN to Stamp"",""(unused)""))",(unused)
+F84,=D9,101
+C85,"=IF(OR(D83=""push-vid"",D83=""stamp-vid-value""),""Egress TPID Value"",""(unused)"")",(unused)
+E85,"=IF(OR(F83=""push-vid"",F83=""stamp-vid-value""),""Egress TPID Value"",""(unused)"")",(unused)
+C86,"=IF(D83=""no-op"",""(unused)"",""Egress L2-xForm Name"")",(unused)
+D86,"=IF(D83=""push-vid"",_xlfn.CONCAT(""egressPush"",D84),IF(D83=""pop-type"",""egressPop"",IF(D83=""stamp-vid-value"",_xlfn.CONCAT(""egressStamp"",D84),"""")))",
+E86,"=IF(F83=""no-op"",""(unused)"",""Egress L2-xForm Name"")",(unused)
+F86,"=IF(F83=""push-vid"",_xlfn.CONCAT(""egressPush"",F84),IF(F83=""pop-type"",""egressPop"",IF(F83=""stamp-vid-value"",_xlfn.CONCAT(""egressStamp"",F84),"""")))",
+E91,"=IF(D91=""Left"",_xlfn.CONCAT(""FP name: fp"",D5,""_"",D2),IF(D91=""Right"",_xlfn.CONCAT(""FP name: fp"",D8,""_"",D2),""""))",FP name: fp1_test1
+C108,"=_xlfn.CONCAT(""maintenance-domain "",D130,"" maintenance-association "",D129,"" name-type character-string name "",D129,"" ccm-interval "",D135,"" ccm-loss-num 3 component-list 1 mhf-creation defer id-permission defer fd-name "",D2)",maintenance-domain md3 maintenance-association test1 name-type character-string name test1 ccm-interval 1s ccm-loss-num 3 component-list 1 mhf-creation defer id-permission defer fd-name test1
+C109,"=_xlfn.CONCAT(""maintenance-domain "",D130,"" maintenance-association "",D129,"" maintenance-association-end-point "",D92,"" interface "",IF(D91=""Left"",_xlfn.CONCAT(""fp"",D5,""_"",D2),_xlfn.CONCAT(""fp"",D8,""_"",D2)),"" direction "",IF(D138=""Up"",""up"",""down""),"" administrative-state true ccm-ltm-priority "",D132,IF(D3=""392x"",,_xlfn.CONCAT("" accelerate "",IF(B134=""Yes"",""true"",""false""))))",maintenance-domain md3 maintenance-association test1 maintenance-association-end-point 2 interface fp1_test1 direction up administrative-state true ccm-ltm-priority 3 accelerate false
+C110,"=_xlfn.CONCAT(""maintenance-domain "",D130,"" maintenance-association "",D129,"" maintenance-association-end-point "",D92,"" continuity-check cci-enabled true lowest-fault-priority-defect "",D144,"" fng-alarm-time 0 fng-reset-time 1000"")",maintenance-domain md3 maintenance-association test1 maintenance-association-end-point 2 continuity-check cci-enabled true lowest-fault-priority-defect remote-mac-error fng-alarm-time 0 fng-reset-time 1000
+C111,"=IF(D94=""No"",""# enabled DMM (above) for DMM config"",_xlfn.CONCAT(""maintenance-domain "",D130,"" maintenance-association "",D129,"" maintenance-association-end-point "",D92,"" delay-measurements delay-measurement-config "",D92,"" operation-type create remote-mep-id "",D93,"" version Y.1731-2008 message-period "",IF(D136=""3.3ms"",""3.33"",""""),IF(D136=""10ms"",""10"",""""),IF(D136=""100ms"",""100"",""""),IF(D136=""1s"",""1000"",""""),IF(D136=""10s"",""10000"",""""),IF(D136=""1min"",""60000"",""""),IF(D136=""10min"",""600000"",""""),"" priority "",D131,"" frame-size "",D139,"" measurement-interval 15 number-intervals-stored 32 align-measurement-intervals false align-measurement-offset 0 bins-per-fd-interval 3 "",""bins-per-ifdv-interval 2 bins-per-fdr-interval 2 session-type proactive repetition-period 0 start-time-type immediate stop-time-type none test-id "",D141))",maintenance-domain md3 maintenance-association test1 maintenance-association-end-point 2 delay-measurements delay-measurement-config 2 operation-type create remote-mep-id 1 version Y.1731-2008 message-period 1000 priority 3 frame-size 64 measurement-interval 15 number-intervals-stored 32 align-measurement-intervals false align-measurement-offset 0 bins-per-fd-interval 3 bins-per-ifdv-interval 2 bins-per-fdr-interval 2 session-type proactive repetition-period 0 start-time-type immediate stop-time-type none test-id 4
+C112,"=IF(D95=""No"",""# enabled SLM (above) for SLM config"",_xlfn.CONCAT(""maintenance-domain "",D130,"" maintenance-association "",D129,"" maintenance-association-end-point "",D92,"" loss-measurements loss-measurement-config "",D92,"" operation-type create remote-mep-id "",D93,"" measurement-type slm version Y.1731-2008 message-period "",IF(D137=""3.3ms"",""3.33"",""""),IF(D137=""10ms"",""10"",""""),IF(D137=""100ms"",""100"",""""),IF(D137=""1s"",""1000"",""""),IF(D137=""10s"",""10000"",""""),IF(D137=""1min"",""60000"",""""),IF(D137=""10min"",""600000"",""""),"" priority "",D133,"" frame-size "",D140,"" measurement-interval 15 number-intervals-stored 32 align-measurement-intervals true align-measurement-offset 0 availability-measurement-interval 15 availability-number-consecutive-flr-measurements 10"","" availability-flr-threshold 50000 availability-number-consecutive-intervals 10 "",,""availability-number-consecutive-high-flr 5 session-type proactive repetition-period 0 start-time-type immediate stop-time-type none measured-fl-forward-threshold 0 measured-fl-backward-threshold 0 test-id "",D142))",maintenance-domain md3 maintenance-association test1 maintenance-association-end-point 2 loss-measurements loss-measurement-config 2 operation-type create remote-mep-id 1 measurement-type slm version Y.1731-2008 message-period 1000 priority 3 frame-size 64 measurement-interval 15 number-intervals-stored 32 align-measurement-intervals true align-measurement-offset 0 availability-measurement-interval 15 availability-number-consecutive-flr-measurements 10 availability-flr-threshold 50000 availability-number-consecutive-intervals 10 availability-number-consecutive-high-flr 5 session-type proactive repetition-period 0 start-time-type immediate stop-time-type none measured-fl-forward-threshold 0 measured-fl-backward-threshold 0 test-id 4
+C113,"=IF(D143=""Yes"",_xlfn.CONCAT(""maintenance-domain "",D130,"" maintenance-association "",D129,"" maintenance-association-end-point "",D92,"" l2-transform tpid tpid-8100 vlanid "",IF(D91=""Left"",D6,D9)),""# unused when enable Tagged CFM (below) disabled"")",maintenance-domain md3 maintenance-association test1 maintenance-association-end-point 2 l2-transform tpid tpid-8100 vlanid 101
+C118,"=_xlfn.CONCAT(""show cfm meps md-id "",D130,"" ma-id "",D129,"" local-mep-id "",D92)",show cfm meps md-id md3 ma-id test1 local-mep-id 2
+C119,"=_xlfn.CONCAT(""show cfm delay-measurements md-id "",D130,"" ma-id "",D129,"" local-mep-id "",D92)",show cfm delay-measurements md-id md3 ma-id test1 local-mep-id 2
+C120,"=_xlfn.CONCAT(""show cfm delay-measurements md-id "",D130,"" ma-id "",D129,"" local-mep-id "",D92,"" fdr-stats ifdv-stats meas-stats"")",show cfm delay-measurements md-id md3 ma-id test1 local-mep-id 2 fdr-stats ifdv-stats meas-stats
+C121,"=_xlfn.CONCAT(""show cfm synthetic-loss-measurement md-id "",D130,"" ma-id "",D129,"" local-mep-id "",D92)",show cfm synthetic-loss-measurement md-id md3 ma-id test1 local-mep-id 2
+C122,"=_xlfn.CONCAT(""show cfm synthetic-loss-measurement md-id "",D130,"" ma-id "",D129,"" local-mep-id "",D92,"" fl-stats meas-stats avail-stats"")",show cfm synthetic-loss-measurement md-id md3 ma-id test1 local-mep-id 2 fl-stats meas-stats avail-stats
+C125,"=_xlfn.CONCAT(""no maintenance-d "",D130,"" maintenance-a "",D129)",no maintenance-d md3 maintenance-a test1
+D129,"=IF(D128="""", IF(LEN(D2)=7, D2&""_1"", D2), D128)",test1
+B152,"=IF(D21=""392x"","""",_xlfn.CONCAT(""# Did your Config give you a CLI ERROR on 'frame-to-cos-map' cfg? You might need to cfg the profile, globally, as follows...""))","# Did your Config give you a CLI ERROR on 'frame-to-cos-map' cfg? You might need to cfg the profile, globally, as follows..."
+B153,"=IF(OR(D3=""392x"",D4=""ENNI""),""This section not used"",IF(D56="""",_xlfn.CONCAT(""Fixed CoS Profile -- Req'ed for"",IF(D55=D66,"" both Endpoints"","" 'Left' Endpoint"")),""This section not used.""))",Fixed CoS Profile -- Req'ed for both Endpoints
+C153,"=IF(OR(D3=""392x"",D4=""ENNI""),_xlfn.CONCAT(""# This section not used "", IF(D3=""392x"",""(you selected Device Type '392x' above)."",""(you selected 'ENNI' above)."")),IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" non-conforming-cos "",$D$55*8,"" non-conforming-color green""),""# This section not used (you entered a custom 'Frame-to-COS Map' below).""))",#VALUE!
+C154,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",,0,,"" pcp "",,0,,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C155,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",1,"" pcp "",1,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C156,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",2,"" pcp "",2,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C157,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",3,"" pcp "",3,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C158,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",4,"" pcp "",4,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C159,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",5,"" pcp "",5,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C160,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",6,"" pcp "",6,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C161,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",7,"" pcp "",7,"" dei disabled cos "",$D$55*8,"" color green""),""""))",#VALUE!
+C162,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",0,"" pcp "",0,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C163,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",1,"" pcp "",1,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C164,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",2,"" pcp "",2,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C165,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",3,"" pcp "",3,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C166,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",4,"" pcp "",4,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C167,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",5,"" pcp "",5,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C168,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",6,"" pcp "",6,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+C169,"=IF(OR(D3=""392x"",D4=""ENNI""),"""",IF(D56="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$55*8,"" map-entry pcp"",7,"" pcp "",7,"" dei enabled cos "",$D$55*8,"" color yellow""),""""))",#VALUE!
+B170,"=IF(OR(D3=""392x"",D7=""ENNI""),""This section not used"",IF(D67="""",IF(AND(D66=D55,D4=""UNI""),""This section not used"",""Fixed CoS Profile -- Req'ed for 'Right' Endpoint""),""This section not used""))",This section not used
+C170,"=IF(OR(D3=""392x"",D7=""ENNI""),_xlfn.CONCAT(""# This section not used "", IF(D3=""392x"",""(you selected Device Type '392x' above)."",""(you selected 'ENNI' above)."")),IF(D67="""",IF(AND(D66=D55,D4=""UNI""),""# This section not used (Right FP's 'Fixed COS' value matches Left FP)."",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" non-conforming-cos "",$D$66*8,"" non-conforming-color green"")),""# This section not used (you entered a custom 'Frame-to-COS Map' below).""))",# This section not used (Right FP's 'Fixed COS' value matches Left FP).
+C171,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",,0,,"" pcp "",,0,,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C172,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",1,"" pcp "",1,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C173,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",2,"" pcp "",2,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C174,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",3,"" pcp "",3,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C175,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",4,"" pcp "",4,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C176,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",5,"" pcp "",5,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C177,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",6,"" pcp "",6,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C178,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",7,"" pcp "",7,"" dei disabled cos "",$D$66*8,"" color green""),"""")))",
+C179,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",0,"" pcp "",0,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C180,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",1,"" pcp "",1,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C181,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",2,"" pcp "",2,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C182,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",3,"" pcp "",3,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C183,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",4,"" pcp "",4,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C184,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",5,"" pcp "",5,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C185,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",6,"" pcp "",6,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",
+C186,"=IF(OR(D3=""392x"",D7=""ENNI""),"""",IF(AND(D66=D55,D4=""UNI""),"""",IF(D67="""",_xlfn.CONCAT(""frame-to-cos-maps frame-to-cos-map fixed_"",$D$66*8,"" map-entry pcp"",7,"" pcp "",7,"" dei enabled cos "",$D$66*8,"" color yellow""),"""")))",

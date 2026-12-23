@@ -1,37 +1,48 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { generate, defaults, emixPattern } from './sat.js';
 
-const sampleNames = { generatorFlowPoint: '6_evpl-ImOn-v1337_1', reflectorFlowPoint: '6_evpl-ImOn-v1337_1' };
+const CELLS = new Map(JSON.parse(readFileSync(new URL('../../reference/xlsx-export/SATBenchmarkCreator.cells.json', import.meta.url)))
+  .map(cell => [cell.cell, cell.value]));
+const rows = (column, start, end) => Array.from({ length: end - start + 1 }, (_, i) => CELLS.get(`${column}${start + i}`))
+  .filter(v => v !== null && v !== undefined && v !== '').map(v => String(v).trim());
+// The workbook's cached formulas were exported with these pre-1.5.41 defaults.
+const workbookNames = { name: 'evpl-example-v1337', generatorPort: '6', reflectorPort: '6', mode: 'in-service',
+  generatorFlowPoint: '6_evpl-example-v1337_1', reflectorFlowPoint: '6_evpl-example-v1337_1' };
 
-test('SAOS10 generator and reflector emit the expected baseline command structure', () => {
-  const out = generate(sampleNames);
+test('SAOS10 generator and reflector defaults match the workbook cached formulas', () => {
+  const out = generate(workbookNames);
   assert.deepEqual(out.errors, []);
-  assert.ok(out.generatorConfig.some(line => line.startsWith('sat test-profile prof_evpl-ImOn-v1337')));
-  assert.ok(out.generatorConfig.some(line => line.includes('flow-point-id 6_evpl-ImOn-v1337_1')));
-  assert.ok(out.reflectorConfig.some(line => line.includes('role reflector')));
-  assert.ok(out.generatorRemove.some(line => line.includes('no sat test-profile')));
-  assert.ok(!out.reflectorConfig.some(line => line.includes('#REF!')));
+  assert.deepEqual(out.generatorConfig, rows('G', 21, 27));
+  assert.deepEqual(out.reflectorConfig, rows('G', 63, 67));
+  assert.deepEqual(out.generatorRemove, rows('G', 48, 56));
   assert.deepEqual(defaults().testTypes, ['throughput', 'latency', 'pdv', 'frameloss']);
 });
 
-test('SAOS8 legacy generator emits a sub-port attachment', () => {
-  const out = generate({ ...sampleNames, generatorPlatform: 'SAOS8' });
-  assert.deepEqual(out.errors, []);
-  assert.ok(out.generatorConfig.some(line => line.includes('sub-port 6_evpl-ImOn-v1337_1')));
+test('SAOS8 legacy generator defaults match workbook command cells', () => {
+  const out = generate({ ...workbookNames, generatorPlatform: 'SAOS8' });
+  const expected = [...rows('H', 21, 43)];
+  assert.deepEqual(out.generatorConfig, expected);
 });
 
 test('SAOS6 and SAOS8 have distinct legacy commands and removals', () => {
-  const saos6 = generate({ ...sampleNames, generatorPlatform: 'SAOS6', reflectorPlatform: 'SAOS6' });
-  assert.deepEqual(saos6.errors, []);
-  assert.ok(saos6.generatorConfig.includes('benchmark profile enable name prof-evpl-ImOn-v1337'));
+  const saos6 = generate({ ...workbookNames, generatorPlatform: 'SAOS6', reflectorPlatform: 'SAOS6' });
+  assert.deepEqual(saos6.generatorConfig, rows('I', 21, 44));
+  assert.deepEqual(saos6.reflectorConfig, rows('I', 63, 69));
+  assert.deepEqual(saos6.generatorRemove, rows('I', 48, 59).filter(line => line !== '!'));
+  assert.deepEqual(saos6.reflectorRemove, rows('I', 71, 79).filter(line => line !== '!'));
+  assert.ok(saos6.generatorConfig.includes('benchmark profile enable name prof-evpl-example-v1337'));
   assert.ok(saos6.generatorConfig.includes('benchmark enable'));
-  assert.ok(saos6.reflectorConfig.includes('benchmark test create name TestRef-evpl-ImOn-v1337-1337 vtag-stack 1337'));
+  assert.ok(saos6.reflectorConfig.includes('benchmark test create name TestRef-evpl-example-v1337-1337 vtag-stack 1337'));
   assert.ok(saos6.generatorRemove.some(line => line.includes('CLI_no_loss_saos6')));
-  const saos8 = generate({ ...sampleNames, generatorPlatform: 'SAOS8', reflectorPlatform: 'SAOS8' });
-  assert.deepEqual(saos8.errors, []);
-  assert.ok(saos8.generatorConfig.some(line => line.endsWith('sub-port 6_evpl-ImOn-v1337_1')));
-  assert.ok(saos8.reflectorConfig.some(line => line.includes('sub-port 6_evpl-ImOn-v1337_1')));
+  const saos8 = generate({ ...workbookNames, generatorPlatform: 'SAOS8', reflectorPlatform: 'SAOS8' });
+  assert.deepEqual(saos8.generatorConfig, rows('H', 21, 44));
+  assert.deepEqual(saos8.reflectorConfig, rows('H', 63, 69));
+  assert.deepEqual(saos8.generatorRemove, rows('H', 48, 58).filter(line => line !== '!'));
+  assert.deepEqual(saos8.reflectorRemove, rows('H', 71, 79).filter(line => line !== '!'));
+  assert.ok(saos8.generatorConfig.some(line => line.endsWith('sub-port 6_evpl-example-v1337_1')));
+  assert.ok(saos8.reflectorConfig.some(line => line.includes('sub-port 6_evpl-example-v1337_1')));
 });
 
 test('untagged and third-party settings adapt config for each platform', () => {
@@ -41,6 +52,17 @@ test('untagged and third-party settings adapt config for each platform', () => {
   assert.ok(out.reflectorConfig.some(line => line.includes('assoc-gen-vendor-type other reflector-mac-validation false')));
   const old = generate({ vlan: '0', generatorPlatform: 'SAOS6', reflectorPlatform: 'SAOS6' });
   assert.ok(old.reflectorConfig.some(line => line.includes('vlan-untagged-data')));
+});
+
+test('SAT payload uses quoted plain text and rejects unsafe CLI strings', () => {
+  const withPayload = generate({ benchmarkType: 'y1564', customPayload: 'Ciena SAT payload' });
+  assert.ok(withPayload.generatorConfig.some(line => line.includes('custom-payload "Ciena SAT payload"')));
+  assert.ok(withPayload.warnings.some(w => w.includes('one ASCII sample on a 3984 and a 5170')));
+  for (const customPayload of ['bad"quote', 'bad\\slash', 'bad\nconfig']) {
+    assert.ok(generate({ benchmarkType: 'y1564', customPayload }).errors.some(e => e.includes('Custom payload cannot contain')));
+  }
+  assert.ok(!generate().warnings.some(w => w.includes('corrected SAT payload')));
+  assert.ok(!generate({ benchmarkType: 'y1564', customPayload: '' }).warnings.some(w => w.includes('corrected SAT payload')));
 });
 
 test('endpoint examples are obvious placeholders and legacy generators omit result-calculation warnings', () => {
@@ -76,22 +98,32 @@ test('impact and unsupported combinations are surfaced before use', () => {
   assert.ok(generate({ frameSizes: '64,\nconfig save' }).errors.length > 0);
 });
 
+test('3984 reflector limitations are surfaced without restricting other platforms', () => {
+  const thirdParty = generate({ reflectorPlatform: 'SAOS10', thirdParty: true, mode: 'in-service' });
+  assert.ok(thirdParty.warnings.some(w => w.includes('3984 and a 5170') && w.includes('MAC validation was disabled')));
+  const level = generate({ reflectorPlatform: 'SAOS10', reflectionLevel: 'l2-only' });
+  assert.ok(level.warnings.some(w => w.includes('3984 and a 5170') && w.includes('l2-to-l4')));
+  assert.ok(!generate({ reflectorPlatform: 'SAOS10' }).warnings.some(w => w.includes('3984')));
+  assert.ok(!generate({ reflectorPlatform: 'SAOS8', reflectionLevel: 'l2-only', thirdParty: true }).warnings.some(w => w.includes('3984')));
+  assert.ok(!generate({ reflectorPlatform: 'SAOS10', thirdParty: true, mode: 'out-of-service' }).warnings.some(w => w.includes('MAC validation was disabled')));
+});
+
 test('RFC2544 and Y.1564 suites emit their suite flags and profile parameters', () => {
-  const rfc = generate({ ...sampleNames, name: 'sat-rfc', benchmarkType: 'rfc2544' });
+  const rfc = generate({ ...workbookNames, name: 'sat-rfc', benchmarkType: 'rfc2544' });
   assert.deepEqual(rfc.errors, []);
   const rfcProfile = rfc.generatorConfig.find(line => line.startsWith('sat test-profile '));
   assert.match(rfcProfile, /rfc2544-suite true/);
   assert.match(rfcProfile, /max-searches 7/);
   assert.doesNotMatch(rfcProfile, /y1564-suite|outage-test|frame-size /);
 
-  const y1564 = generate({ ...sampleNames, name: 'sat-y1564', benchmarkType: 'y1564' });
+  const y1564 = generate({ ...workbookNames, name: 'sat-y1564', benchmarkType: 'y1564' });
   assert.deepEqual(y1564.errors, []);
   const y1564Profile = y1564.generatorConfig.find(line => line.startsWith('sat test-profile '));
   assert.match(y1564Profile, /y1564-suite true/);
   assert.match(y1564Profile, /emix-sequence y1564/);
   assert.match(y1564Profile, /max-searches 16/);
   assert.doesNotMatch(y1564Profile, /rfc2544-suite|outage-test|throughput-test|frame-size /);
-  assert.match(y1564Profile, /custom-payload Q2llbmEgU0FUIHBheWxvYWQ=/);
+  assert.match(y1564Profile, /custom-payload "Ciena SAT payload"/);
 });
 
 test('custom Y.1564 EMIX is created before use and removed after the profile', () => {
@@ -123,18 +155,22 @@ test('custom EMIX rejects unsafe patterns and invalid custom frame sizes', () =>
   assert.ok(generate({ ...custom, customFrameMix: 'abcdefghu' }).warnings.some(w => w.includes('eight distinct')));
 });
 
-test('custom EMIX h size is optional, validated and limited to mixes using h', () => {
-  const custom = { benchmarkType: 'y1564', emixSequence: 'Custom', customFrameMix: 'auhg', customEmixSize: '9000' };
+test('custom EMIX h limit applies to u and h, with warnings for unknown or insufficient limits', () => {
+  const custom = { benchmarkType: 'y1564', emixSequence: 'Custom', customFrameMix: 'aug', customEmixSize: '9000' };
   const entity = out => out.generatorConfig.find(line => line.startsWith('sat entity '));
   assert.doesNotMatch(entity(generate(custom)), /generator-h-frame-size/);
+  assert.ok(generate(custom).warnings.some(w => w.includes('port-default h-frame limit')));
   const configured = generate({ ...custom, generatorHFrameSize: '9200' });
   assert.deepEqual(configured.errors, []);
   assert.match(entity(configured), /generator-h-frame-size 9200/);
+  assert.ok(!configured.warnings.some(w => w.includes('port-default h-frame limit') || w.includes('exceeds h')));
   assert.ok(generate({ ...custom, generatorHFrameSize: '1500' }).warnings.some(w => w.includes('exceeds h')));
   for (const generatorHFrameSize of ['63', '9801', 'a', '1;config']) {
     assert.ok(generate({ ...custom, generatorHFrameSize }).errors.some(e => e.includes('Generator h frame size')));
   }
-  assert.doesNotMatch(entity(generate({ ...custom, customFrameMix: 'aug', generatorHFrameSize: '9200' })), /generator-h-frame-size/);
+  assert.match(entity(generate({ ...custom, customFrameMix: 'ahg', generatorHFrameSize: '9200' })), /generator-h-frame-size 9200/);
+  assert.ok(!generate({ ...custom, customFrameMix: 'ahg' }).warnings.some(w => w.includes('port-default h-frame limit')));
+  assert.doesNotMatch(entity(generate({ ...custom, customFrameMix: 'abg', generatorHFrameSize: '9200' })), /generator-h-frame-size/);
   assert.doesNotMatch(entity(generate({ ...custom, emixSequence: 'y1564', generatorHFrameSize: '9200' })), /generator-h-frame-size/);
 });
 
@@ -156,21 +192,29 @@ test('SAOS10 reflector derives the VLAN stack from its flow-point classifier', (
   const cases = [
     { benchmarkType: 'standard', vlan: '1337', encapType: 'dot1Q' },
     { benchmarkType: 'standard', vlan: '0', encapType: 'untagged' },
-    { benchmarkType: 'standard', vlan: '1337', sVlan: '101', encapType: 'qinq' },
+    { benchmarkType: 'standard', vlan: '1337', sVlan: '101', encapType: 'qinq', frameSizes: '68,128,9000' },
     { benchmarkType: 'rfc2544', vlan: '1337', encapType: 'dot1Q' },
     { benchmarkType: 'y1564', vlan: '1337', encapType: 'dot1Q' },
     { benchmarkType: 'outage', vlan: '1337', encapType: 'dot1Q' },
   ];
   for (const [index, options] of cases.entries()) {
     const name = `sat-reflector-${index}`;
-    const out = generate({ ...sampleNames, ...options, name, reflectorFlowPoint: 'satfp' });
+    const out = generate({ ...workbookNames, ...options, name, reflectorFlowPoint: 'satfp' });
     const instance = out.reflectorConfig.find(line => line.startsWith('sat test-instance '));
     assert.equal(instance, `sat test-instance ${name} flow-point-id satfp admin-state enabled`);
   }
 });
 
+test('SAOS10 QinQ standard profiles require frame sizes of at least 68 bytes', () => {
+  const qinq = { encapType: 'qinq', vlan: '301', sVlan: '302', benchmarkType: 'standard' };
+  assert.ok(generate({ ...qinq, frameSizes: '64,128' }).errors.some(e => e.includes('at least 68')));
+  assert.ok(generate({ ...qinq, frameSizes: '67' }).errors.some(e => e.includes('at least 68')));
+  assert.deepEqual(generate({ ...qinq, frameSizes: '68,128,9000' }).errors, []);
+  assert.deepEqual(generate({ encapType: 'dot1Q', frameSizes: '64,128' }).errors, []);
+});
+
 test('Outage is indefinite, low-rate by default, and explicitly manually stopped', () => {
-  const out = generate({ ...sampleNames, name: 'sat-outage', benchmarkType: 'outage' });
+  const out = generate({ ...workbookNames, name: 'sat-outage', benchmarkType: 'outage' });
   assert.deepEqual(out.errors, []);
   const profile = out.generatorConfig.find(line => line.startsWith('sat test-profile '));
   assert.match(profile, /bandwidth 1 /);
@@ -188,7 +232,7 @@ test('Outage accepts one independent frame size and rejects malformed or out-of-
   const out = generate({ benchmarkType: 'outage', outageFrameSize: '512', frameSizes: '64,128,9000' });
   assert.deepEqual(out.errors, []);
   assert.match(out.generatorConfig.find(line => line.startsWith('sat test-profile ')), /frame-size 512$/);
-  for (const outageFrameSize of ['', '63', '16001', '64,128', '64\nconfig save', '64.5']) {
+  for (const outageFrameSize of ['', '63', '16001', '64,128', '64\\nconfig save', '64.5']) {
     const invalid = generate({ benchmarkType: 'outage', outageFrameSize });
     assert.ok(invalid.errors.some(error => error.includes('one outage frame size')));
     assert.deepEqual(invalid.generatorConfig, []);
@@ -227,4 +271,19 @@ test('special suites reject SAOS6/8 generators, invalid Y.1564 inputs, and multi
   assert.ok(generate({ benchmarkType: 'rfc2544', priorityCodePoints: ['pcp2', 'pcp4'] }).errors.some(error => /one priority code point/.test(error)));
   assert.ok(generate({ benchmarkType: 'y1564', encapType: 'qinq', vlan: '1337', sVlan: '101' }).generatorConfig
     .some(line => /encap-type qinq.*s-vid 101.*c-vid 1337/.test(line)));
+});
+
+test('the repaired workbook selectors and cleared reflector display are documented', () => {
+  const out = generate();
+  assert.match(out.workbookNotes[0], /C28 is intentionally blank/);
+  assert.ok(!out.reflectorConfig.some(line => line.includes('#REF!')));
+  const source = new Map(JSON.parse(readFileSync(new URL('../../reference/xlsx-export/SATBenchmarkCreator.cells.json', import.meta.url))).map(cell => [cell.cell, cell]));
+  assert.equal(source.get('C28')?.formula ?? null, null);
+  assert.equal(source.get('C28')?.value ?? null, null);
+  for (let row = 45; row <= 60; row++) {
+    assert.equal(source.get(`B${row}`).formula,
+      `=IFERROR(IF($C$3="SAOS10",IF(G${row}>0,G${row},""),IF($C$3="SAOS8",IF(H${row}>0,H${row},""),IF(I${row}>0,I${row},""))),"")`);
+  }
+  assert.equal(source.get('F3').value, 'Step2: "no logical-ports logical-port X binding"');
+  assert.equal(source.get('F4').value, 'Step3: "oc-if:interfaces interface X config offload-activate true"');
 });
